@@ -1,0 +1,97 @@
+# Catálogo de features do modelo de aluno.
+# disponibilidade: quando a informação existe em relação à avaliação do ano t (out-nov de t).
+#   t-estrutural : anterior ao período (Atlas 2010, Censo 2022)
+#   t-pre        : ano t, mas conhecido ANTES da prova (Censo Escolar de maio, lista de inscritos)
+#   t-1          : fechado no ano anterior
+# Nenhuma feature pode ter disponibilidade posterior à prova. tests/test_leakage.py garante.
+#
+# O microdado não traz atributos individuais do aluno (sexo, cor, NSE) e o id_escola é
+# pseudonimizado (sem vínculo com o Censo Escolar). O modelo estima o RISCO CONTEXTUAL do aluno:
+# escola (histórico e porte), rede local, município e território.
+
+target: nao_alfabetizado
+weight: peso_aluno
+# Grão comprimido sem perda (ADR-006): escola x ano x rede x desfecho; peso_aluno = soma dos pesos.
+keys: [ano, id_escola, rede_canonica, nao_alfabetizado]
+
+# Colunas proibidas em qualquer conjunto de features (alvo, derivados do alvo e identificadores).
+proibidas:
+  - alfabetizado
+  - nao_alfabetizado
+  - proficiencia
+  - id_aluno
+  - id_escola
+  - id_municipio
+  - peso_aluno
+  - n_alunos
+  - caderno          # formas de prova equalizadas por TRI: sem significado substantivo (EDA E8)
+
+categoricas:
+  regiao:        {grupo: territorial, fonte: diretorio_ibge, disponibilidade: t-estrutural}
+  sigla_uf:      {grupo: territorial, fonte: diretorio_ibge, disponibilidade: t-estrutural}
+  rede_canonica: {grupo: escola, fonte: microdado_alunos, disponibilidade: t-pre}
+
+numericas:
+  # --- territorial
+  capital_uf:     {grupo: territorial, fonte: diretorio_ibge, disponibilidade: t-estrutural}
+  amazonia_legal: {grupo: territorial, fonte: diretorio_ibge, disponibilidade: t-estrutural}
+  # --- escola (microdado, id pseudonimizado)
+  escola_log_inscritos_t: {grupo: escola, fonte: microdado_alunos, disponibilidade: t-pre, derivada: true}
+  # --- perfil da rede no município (Censo Escolar t, ponderado por matrícula de anos iniciais)
+  rede_n_escolas_ai:                 {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_matriculas_por_escola:        {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_alunos_por_turma:             {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_alunos_por_docente:           {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_integral:                {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_matricula_escola_rural:  {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_area_diferenciada:       {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_residencia_rural:        {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_transporte_publico:      {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_pretos_pardos_indigenas: {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_cor_nao_declarada:       {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_educacao_especial:       {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_computadores_por_aluno:       {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_indice_infraestrutura:        {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_agua_potavel:            {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_esgoto_rede_publica:     {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_biblioteca_ou_sala_leitura: {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_laboratorio_informatica: {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_parque_infantil:         {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_material_pedagogico_infantil: {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_internet_aprendizagem:   {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_orgao_conselho_escolar:  {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_organizacao_fundamental_ciclo: {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  rede_prop_profissional_bibliotecario: {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
+  # --- educacional municipal (INEP e FUNDEB, t-1)
+  inep_alunos_por_turma_t1:           {grupo: educacional_municipal, fonte: inep_indicadores, disponibilidade: t-1}
+  inep_horas_aula_diarias_t1:         {grupo: educacional_municipal, fonte: inep_indicadores, disponibilidade: t-1}
+  inep_distorcao_idade_serie_t1:      {grupo: educacional_municipal, fonte: inep_indicadores, disponibilidade: t-1}
+  inep_aprovacao_1_ano_t1:            {grupo: educacional_municipal, fonte: inep_indicadores, disponibilidade: t-1}
+  inep_abandono_anos_iniciais_t1:     {grupo: educacional_municipal, fonte: inep_indicadores, disponibilidade: t-1}
+  inep_docentes_superior_t1:          {grupo: educacional_municipal, fonte: inep_indicadores, disponibilidade: t-1}
+  inep_adequacao_docente_g1_t1:       {grupo: educacional_municipal, fonte: inep_indicadores, disponibilidade: t-1}
+  inep_regularidade_docente_baixa_t1: {grupo: educacional_municipal, fonte: inep_indicadores, disponibilidade: t-1}
+  fundeb_invest_por_aluno_t1:         {grupo: educacional_municipal, fonte: fundeb_siope, disponibilidade: t-1}
+  fundeb_desp_professor_por_aluno_t1: {grupo: educacional_municipal, fonte: fundeb_siope, disponibilidade: t-1}
+  # --- socioeconômico municipal
+  idhm:                          {grupo: socioeconomico, fonte: atlas_2010, disponibilidade: t-estrutural}
+  idhm_e:                        {grupo: socioeconomico, fonte: atlas_2010, disponibilidade: t-estrutural}
+  idhm_r:                        {grupo: socioeconomico, fonte: atlas_2010, disponibilidade: t-estrutural}
+  indice_gini:                   {grupo: socioeconomico, fonte: atlas_2010, disponibilidade: t-estrutural}
+  prop_pobreza_criancas:         {grupo: socioeconomico, fonte: atlas_2010, disponibilidade: t-estrutural}
+  atlas_freq_escola_4_5:         {grupo: socioeconomico, fonte: atlas_2010, disponibilidade: t-estrutural}
+  atlas_criancas_dom_sem_fund:   {grupo: socioeconomico, fonte: atlas_2010, disponibilidade: t-estrutural}
+  censo22_alfabetizacao_15_mais: {grupo: socioeconomico, fonte: censo_2022, disponibilidade: t-estrutural}
+  censo22_log_densidade:         {grupo: socioeconomico, fonte: censo_2022, disponibilidade: t-estrutural, derivada: true}
+  censo22_prop_indigena:         {grupo: socioeconomico, fonte: censo_2022, disponibilidade: t-estrutural}
+  censo22_prop_quilombola:       {grupo: socioeconomico, fonte: censo_2022, disponibilidade: t-estrutural}
+  log_pib_per_capita_t1:         {grupo: socioeconomico, fonte: ibge_pib, disponibilidade: t-1, derivada: true}
+  # --- histórico de desempenho (sempre t-1, outra coorte)
+  # NÃO há histórico da escola: o id_escola do microdado é re-sorteado a cada edição (ADR-005).
+  hist_mun_taxa_t1:              {grupo: historico, fonte: gold_fct_municipio, disponibilidade: t-1}
+  hist_mun_media_portugues_t1:   {grupo: historico, fonte: gold_fct_municipio, disponibilidade: t-1}
+
+# Conjuntos de features por experimento (ablação).
+conjuntos:
+  estrutural: [territorial, escola, rede_local, educacional_municipal, socioeconomico]
+  completo:   [territorial, escola, rede_local, educacional_municipal, socioeconomico, historico]
