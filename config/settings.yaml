@@ -1,0 +1,56 @@
+# Configuração versionada do projeto (sem segredos).
+# Identificadores de nuvem vêm do .env (ALFAB_GCP_PROJECT), nunca deste arquivo.
+
+project:
+  name: alfab-ml
+  seed: 42
+
+gcp:
+  location: US
+  gold_dataset: gold
+  silver_dataset: silver
+  public_project: basedosdados
+  # Teto de bytes faturados por consulta (FinOps herdado da Fase 2): 5 GiB.
+  maximum_bytes_billed: 5368709120
+
+paths:
+  raw: data/raw              # extração fiel das fontes (Parquet), nunca editada
+  processed: data/processed  # bases analíticas construídas a partir de raw
+  models: models             # artefatos de treino (registro local)
+  reports: reports           # métricas, tabelas e relatórios gerados
+  figures: images            # figuras usadas no README e nos relatórios
+
+data:
+  anos_aluno: [2023, 2024]
+  # Rede privada tem 25 alunos em 1 escola (2024): sem suporte estatístico, fica fora.
+  redes_modelagem: [municipal, estadual]
+
+# Modelo 1: aluno alfabetizado / não alfabetizado.
+aluno:
+  # Classe positiva = NÃO alfabetizado (o evento de risco que a política quer encontrar).
+  target: nao_alfabetizado
+  weight: peso_aluno
+  group: id_municipio
+  ano_modelagem: 2024        # único ano com histórico t-1 disponível (2023)
+  test_size: 0.20            # fração de MUNICÍPIOS reservada como teste final
+  cv_folds: 5
+  # Amostra estratificada por grupo para busca de hiperparâmetros (custo x variância).
+  tuning_sample_municipios: 0.6
+  optuna_trials: 40
+  bootstrap_reps: 300
+  # Capacidade de intervenção: % de alunos que a rede consegue acompanhar.
+  capacidade_intervencao: 0.30
+
+# Modelo 2: taxa municipal em t+1 e risco de não atingir a meta pactuada.
+municipio:
+  rede: municipal
+  ano_features_treino: 2023   # features em t=2023 -> alvo taxa 2024
+  ano_features_inferencia: 2024  # features em t=2024 -> previsão 2025
+  cv_repeats: 5
+  cv_folds: 5
+  alpha_conformal: 0.20       # intervalo de 80%
+
+# Modelo 3: perfis territoriais (não supervisionado).
+clusters:
+  k_min: 4
+  k_max: 8
