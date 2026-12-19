@@ -1,0 +1,29 @@
+{
+  "run_id": "aluno-20261219T114155Z-sem-git",
+  "experimento": "aluno_logreg",
+  "criado_em": "2026-12-19T11:44:13+00:00",
+  "git_sha": "sem-git",
+  "seed": 42,
+  "python": "3.12.4",
+  "bibliotecas": {
+    "scikit-learn": "1.6.1",
+    "lightgbm": "4.6.0",
+    "pandas": "2.2.3",
+    "numpy": "2.1.3",
+    "shap": "0.47.2",
+    "optuna": "4.3.0"
+  },
+  "dados": {
+    "alunos": "96f3130724c54d63d7977a61c2d091b398683863298b8aefba1e7427240d494c",
+    "historico_municipio": "83b9bd395bf9b512392827dab7595358df4bb256c56f117e861daf12f8583053",
+    "metas_municipio": "63d225726e3e2b26930964623f35f4ee9a9d17c3a40fe3020fa6bff1d3f27a84",
+    "censo_escola": "a7f22517970c5d578a682a3f6a22e201d9004848a3b3e8140a264e590db73d68",
+    "municipio_inep": "3fae05ee1b390b91fa959aade2da5d0fe8ba185da1ea8da04b840b8c7cc0a4ef",
+    "municipio_socioeconomico": "d5a58750f0a4fd1ec3a285ac1bc2a9092eea39656fb5a3c59b423e4ed51c9835",
+    "municipio_economia": "ad718d9d27edff30d15e10a531d822a4a6c757b70aa3ecec94ec5728f98a8d75",
+    "eda_proficiencia": "a1ecae620dd27c0779bc44b10dfd7db9fac1398a4d386efa92bfb34adb5d3b26",
+    "porte_escola": "ff1c71f4fd836cfff911e2bbd3e31611604ca3054ddce62ebc8ca3800d927e8b"
+  },
+  "modelo": "LogisticRegression",
+  "conjunto": "completo"
+}

@@ -1,0 +1,5 @@
+# Fim de linha LF no repositório (CI em Linux, desenvolvimento em Windows)
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+*.parquet binary

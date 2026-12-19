@@ -1,0 +1,87 @@
+{
+  "k_escolhido": 4,
+  "selecao": [
+    {
+      "k": 4,
+      "silhueta": 0.2523,
+      "calinski_harabasz": 1609.9633,
+      "estabilidade_ari": 0.8915,
+      "inercia": 161452.1057
+    },
+    {
+      "k": 5,
+      "silhueta": 0.2686,
+      "calinski_harabasz": 1517.3417,
+      "estabilidade_ari": 0.9582,
+      "inercia": 144057.3416
+    },
+    {
+      "k": 6,
+      "silhueta": 0.2733,
+      "calinski_harabasz": 1406.453,
+      "estabilidade_ari": 0.8659,
+      "inercia": 132924.2071
+    },
+    {
+      "k": 7,
+      "silhueta": 0.2804,
+      "calinski_harabasz": 1327.1356,
+      "estabilidade_ari": 0.8716,
+      "inercia": 123683.4335
+    },
+    {
+      "k": 8,
+      "silhueta": 0.2249,
+      "calinski_harabasz": 1241.5244,
+      "estabilidade_ari": 0.6838,
+      "inercia": 117300.0163
+    }
+  ],
+  "perfis": [
+    {
+      "perfil": "P1 · Desempenho baixo, vulnerabilidade alta, rede rural, pouca biblioteca, predomínio Nordeste",
+      "municipios": 884,
+      "taxa_mediana": 55.22999954223633,
+      "idhm_mediano": 0.5889999866485596,
+      "pobreza_criancas": 56.630001068115234,
+      "rural": 0.3930000066757202,
+      "biblioteca": 0.4410000145435333,
+      "distorcao": 7.550000190734863,
+      "regiao_predominante": "Nordeste"
+    },
+    {
+      "perfil": "P2 · Desempenho médio, vulnerabilidade alta, rede urbana",
+      "municipios": 2063,
+      "taxa_mediana": 59.939998626708984,
+      "idhm_mediano": 0.6320000290870667,
+      "pobreza_criancas": 44.064998626708984,
+      "rural": 0.25200000405311584,
+      "biblioteca": 0.6710000038146973,
+      "distorcao": 6.5,
+      "regiao_predominante": "Nordeste"
+    },
+    {
+      "perfil": "P3 · Desempenho médio, vulnerabilidade baixa, rede urbana",
+      "municipios": 1509,
+      "taxa_mediana": 67.5999984741211,
+      "idhm_mediano": 0.6930000185966492,
+      "pobreza_criancas": 19.34000015258789,
+      "rural": 0.11900000274181366,
+      "biblioteca": 0.9480000138282776,
+      "distorcao": 3.799999952316284,
+      "regiao_predominante": "Sul"
+    },
+    {
+      "perfil": "P4 · Desempenho alto, vulnerabilidade baixa, rede urbana, predomínio Sudeste",
+      "municipios": 992,
+      "taxa_mediana": 70.17500305175781,
+      "idhm_mediano": 0.722000002861023,
+      "pobreza_criancas": 11.850000381469727,
+      "rural": 0.0,
+      "biblioteca": 1.0,
+      "distorcao": 2.299999952316284,
+      "regiao_predominante": "Sudeste"
+    }
+  ],
+  "variancia_pca": 0.9232873792273545
+}

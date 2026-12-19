@@ -1,0 +1,47 @@
+{
+  "alunos": {
+    "linhas": 3354637,
+    "colunas": 9,
+    "nulos_%": 0.0
+  },
+  "porte_escola": {
+    "linhas": 79273,
+    "colunas": 4,
+    "nulos_%": 0.0
+  },
+  "historico_municipio": {
+    "linhas": 23995,
+    "colunas": 21,
+    "nulos_%": 21.34
+  },
+  "metas_municipio": {
+    "linhas": 37560,
+    "colunas": 8,
+    "nulos_%": 10.76
+  },
+  "censo_escola": {
+    "linhas": 318062,
+    "colunas": 47,
+    "nulos_%": 8.88
+  },
+  "municipio_inep": {
+    "linhas": 22280,
+    "colunas": 15,
+    "nulos_%": 6.59
+  },
+  "municipio_socioeconomico": {
+    "linhas": 5571,
+    "colunas": 28,
+    "nulos_%": 0.05
+  },
+  "municipio_economia": {
+    "linhas": 22280,
+    "colunas": 10,
+    "nulos_%": 18.13
+  },
+  "eda_proficiencia": {
+    "linhas": 129,
+    "colunas": 5,
+    "nulos_%": 0.0
+  }
+}

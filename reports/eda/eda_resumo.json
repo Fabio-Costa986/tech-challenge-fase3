@@ -1,0 +1,42 @@
+{
+  "E1_prevalencia_geral_%": 41.59,
+  "E1_massa_a_30_pontos_do_corte_%": 50.5,
+  "E2_amplitude_uf_pp": 49.4,
+  "E2_uf_extremos": {
+    "maior": "BA",
+    "menor": "CE"
+  },
+  "E3_icc_escola": {
+    "icc": 0.14476476696915883,
+    "grupos": 42298,
+    "alunos_medio": 43.778169180575915
+  },
+  "E3_icc_municipio": {
+    "icc": 0.09298367481122227,
+    "grupos": 5517,
+    "alunos_medio": 335.6585100598151
+  },
+  "E3_auc_oraculo_escola": 0.7359,
+  "E3_auc_oraculo_municipio": 0.6752,
+  "E4_amplitude_decis_pp": {
+    "hist_mun_taxa_t1": 41.7,
+    "censo22_alfabetizacao_15_mais": 6.7,
+    "prop_pobreza_criancas": 7.4,
+    "rede_indice_infraestrutura": 13.7,
+    "inep_distorcao_idade_serie_t1": 25.1,
+    "rede_prop_pretos_pardos_indigenas": 4.3,
+    "escola_log_inscritos_t": 3.6,
+    "inep_docentes_superior_t1": 16.4
+  },
+  "E5_ids_escola_em_2023_e_2024": 36050,
+  "E5_ids_escola_mesmo_municipio_%": 2.4,
+  "E5_corr_municipio_2023_2024": 0.602,
+  "E5_corr_municipio_2023_2024_n>=100": 0.766,
+  "E5_variacao_media_pp": 2.04,
+  "E6_pares_rho>0.8": 18,
+  "E6_par_mais_correlacionado": "hist_mun_taxa_t1 x hist_mun_media_portugues_t1 (rho=0.97)",
+  "E7_features_com_ausencia>5%_2024": {},
+  "E7_match_perfil_rede_censo_%": 100.0,
+  "E7_alunos_2024_sem_historico_municipio_%": 1.92,
+  "E8_caderno_amplitude_pp": 1.75
+}

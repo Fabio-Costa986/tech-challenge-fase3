@@ -1,0 +1,395 @@
+{
+  "_dry_run": {
+    "alunos": 0.2319,
+    "historico_municipio": 0.0031,
+    "metas_municipio": 0.0035,
+    "censo_escola": 0.2226,
+    "municipio_inep": 0.03,
+    "municipio_socioeconomico": 0.0008,
+    "municipio_economia": 0.0,
+    "eda_proficiencia": 0.1216
+  },
+  "alunos": {
+    "description": "Alunos avaliados (Silver Fase 2), sem proficiência",
+    "extracted_at": "2026-12-19T17:05:14+00:00",
+    "job_id": "34feb05d-9842-448c-91fb-13451aa29e57",
+    "query_sha256": "50befa8da938a842",
+    "bytes_billed": 0,
+    "rows": 3354637,
+    "columns": [
+      "ano",
+      "id_aluno",
+      "id_escola",
+      "id_municipio",
+      "sigla_uf",
+      "rede_canonica",
+      "caderno",
+      "peso_aluno",
+      "alfabetizado"
+    ],
+    "file_sha256": "ef4b96c5c640ceb28a783a06c6b3fa7ab0598b492a2809712ac8e837287afe55",
+    "content_sha256": "f6091966657e0a657832e2a16065cd79adb10d619bf9602ecd4ad872ba357f05",
+    "fontes": {
+      "{project}.silver.alunos": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-11-03T00:28:23+00:00",
+        "linhas": 3867999
+      }
+    },
+    "linhagem_fase2": {
+      "{project}.silver.alunos": [
+        {
+          "run_id": "20261103T002534Z-7e1e21",
+          "processado_em": "2026-11-03T00:28:16.910263+00:00"
+        }
+      ]
+    }
+  },
+  "historico_municipio": {
+    "description": "Resultado oficial municipal (Gold Fase 2)",
+    "extracted_at": "2026-12-19T17:05:27+00:00",
+    "job_id": "1e5ae00a-61d1-4c17-8177-49c9685b26c1",
+    "query_sha256": "b8d1297f7c308f47",
+    "bytes_billed": 0,
+    "rows": 23995,
+    "columns": [
+      "ano",
+      "id_municipio",
+      "nome_municipio",
+      "sigla_uf",
+      "regiao",
+      "capital_uf",
+      "rede_canonica",
+      "taxa_alfabetizacao",
+      "media_portugues",
+      "proporcao_aluno_nivel_0",
+      "proporcao_aluno_nivel_1",
+      "proporcao_aluno_nivel_2",
+      "proporcao_aluno_nivel_3",
+      "proporcao_aluno_nivel_4",
+      "proporcao_aluno_nivel_5",
+      "proporcao_aluno_nivel_6",
+      "proporcao_aluno_nivel_7",
+      "proporcao_aluno_nivel_8",
+      "alunos_avaliados",
+      "alunos_avaliados_ponderado",
+      "proficiencia_media_ponderada"
+    ],
+    "file_sha256": "26da468339dac3360130450a03b3f1afbc23d08e23f7287b18db4f46960cbff5",
+    "content_sha256": "43371596a1f8d68482b78969ee10f0c0ada2ceee5621fad8ad4e63c74a829885",
+    "fontes": {
+      "{project}.gold.fct_alfabetizacao_municipio": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-11-03T00:31:24+00:00",
+        "linhas": 23995
+      }
+    },
+    "linhagem_fase2": {
+      "{project}.gold.fct_alfabetizacao_municipio": [
+        {
+          "run_id": "20261103T002534Z-7e1e21",
+          "processado_em": "2026-11-03T00:29:48.985553+00:00"
+        }
+      ]
+    }
+  },
+  "metas_municipio": {
+    "description": "Metas pactuadas municipais (Gold Fase 2)",
+    "extracted_at": "2026-12-19T17:05:34+00:00",
+    "job_id": "725a6c09-cbdf-435b-b160-0356c4ebf2e2",
+    "query_sha256": "cfd6f0a028eec8da",
+    "bytes_billed": 0,
+    "rows": 37560,
+    "columns": [
+      "id_municipio",
+      "nome_municipio",
+      "sigla_uf",
+      "rede_canonica",
+      "ano",
+      "taxa_alfabetizacao",
+      "meta_pactuada_pct",
+      "status_meta"
+    ],
+    "file_sha256": "b07848d0f24d1fa0715415b92a18e2fc6126897a3114db5df627b6c0b6c47363",
+    "content_sha256": "a7fd33eb8dddaaa3be9d5996a99fcffe839dcde2bce58ad2585789d2ec73453e",
+    "fontes": {
+      "{project}.gold.meta_vs_resultado": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-11-03T00:31:28+00:00",
+        "linhas": 37755
+      }
+    },
+    "linhagem_fase2": {
+      "{project}.gold.meta_vs_resultado": [
+        {
+          "run_id": "20261103T002534Z-7e1e21",
+          "processado_em": "2026-11-03T00:30:00.907040+00:00"
+        }
+      ]
+    }
+  },
+  "censo_escola": {
+    "description": "Censo Escolar: escolas públicas com anos iniciais",
+    "extracted_at": "2026-12-19T17:05:47+00:00",
+    "job_id": "1b3048c7-868d-4359-b392-0341de69e82c",
+    "query_sha256": "839971e4d70f8db1",
+    "bytes_billed": 0,
+    "rows": 318062,
+    "columns": [
+      "ano",
+      "id_escola",
+      "id_municipio",
+      "sigla_uf",
+      "rede_codigo",
+      "tipo_localizacao",
+      "tipo_localizacao_diferenciada",
+      "tipo_situacao_funcionamento",
+      "agua_potavel",
+      "energia_rede_publica",
+      "esgoto_rede_publica",
+      "esgoto_inexistente",
+      "banheiro",
+      "biblioteca",
+      "biblioteca_sala_leitura",
+      "sala_leitura",
+      "laboratorio_informatica",
+      "quadra_esportes",
+      "parque_infantil",
+      "material_pedagogico_jogo",
+      "material_pedagogico_infantil",
+      "internet",
+      "internet_alunos",
+      "internet_aprendizagem",
+      "banda_larga",
+      "quantidade_computador_aluno",
+      "alimentacao",
+      "orgao_conselho_escolar",
+      "organizacao_fundamental_ciclo",
+      "educacao_indigena",
+      "profissional_bibliotecario",
+      "quantidade_funcionario",
+      "quantidade_sala_utilizada",
+      "quantidade_matricula_educacao_basica",
+      "quantidade_matricula_fundamental_anos_iniciais",
+      "quantidade_matricula_fundamental_2_ano",
+      "quantidade_matricula_fundamental_anos_iniciais_integral",
+      "quantidade_docente_fundamental_anos_iniciais",
+      "quantidade_turma_fundamental_anos_iniciais",
+      "quantidade_matricula_zona_residencia_rural",
+      "quantidade_matricula_utiliza_transporte_publico",
+      "quantidade_matricula_branca",
+      "quantidade_matricula_preta",
+      "quantidade_matricula_parda",
+      "quantidade_matricula_indigena",
+      "quantidade_matricula_nao_declarada",
+      "quantidade_matricula_especial"
+    ],
+    "file_sha256": "5b256fc654bc3a88b28a97b9ceddc9d99bc7b55ff2913d542881199b34304975",
+    "content_sha256": "638fa4a7ba9af937de7d908602002c061498dcec018562846a45663490622fcf",
+    "fontes": {
+      "basedosdados.br_inep_censo_escolar.escola": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-09-24T19:07:36+00:00",
+        "linhas": 4272656
+      }
+    },
+    "linhagem_fase2": {}
+  },
+  "municipio_inep": {
+    "description": "Indicadores educacionais INEP por município",
+    "extracted_at": "2026-12-19T17:05:50+00:00",
+    "job_id": "dc09325d-f787-48cf-a9df-cc3844093b95",
+    "query_sha256": "33819217706d01e8",
+    "bytes_billed": 0,
+    "rows": 22280,
+    "columns": [
+      "ano",
+      "id_municipio",
+      "inep_alunos_por_turma",
+      "inep_horas_aula_diarias",
+      "inep_distorcao_idade_serie",
+      "inep_distorcao_3_ano",
+      "inep_aprovacao_1_ano",
+      "inep_aprovacao_2_ano",
+      "inep_reprovacao_anos_iniciais",
+      "inep_abandono_anos_iniciais",
+      "inep_docentes_superior",
+      "inep_adequacao_docente_g1",
+      "inep_regularidade_docente_baixa",
+      "inep_esforco_docente_alto",
+      "inep_gestao_baixa_complexidade"
+    ],
+    "file_sha256": "73ce44f1d079f03ddeedd1193798544712587f09a33e140518fb7065a7dd8a74",
+    "content_sha256": "ad1d690c53f39c6b8a647eabd28adbee8c4f918b495a0f7343d496daf6f0d7c4",
+    "fontes": {
+      "basedosdados.br_inep_indicadores_educacionais.municipio": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-01-19T19:21:14+00:00",
+        "linhas": 1277948
+      }
+    },
+    "linhagem_fase2": {}
+  },
+  "municipio_socioeconomico": {
+    "description": "Atlas 2010 + Censo 2022 + diretório",
+    "extracted_at": "2026-12-19T17:05:55+00:00",
+    "job_id": "1c9119da-e78e-4369-8b1b-3be67a568190",
+    "query_sha256": "5de07b910a80b627",
+    "bytes_billed": 0,
+    "rows": 5571,
+    "columns": [
+      "id_municipio",
+      "nome_municipio",
+      "sigla_uf",
+      "regiao",
+      "capital_uf",
+      "amazonia_legal",
+      "regiao_imediata",
+      "lat",
+      "lon",
+      "idhm",
+      "idhm_e",
+      "idhm_r",
+      "idhm_l",
+      "indice_gini",
+      "renda_pc",
+      "prop_pobreza_criancas",
+      "prop_pobreza_extrema",
+      "atlas_analfabetismo_15_mais",
+      "atlas_freq_escola_4_5",
+      "atlas_criancas_dom_sem_fund",
+      "atlas_agua_esgoto_inadequados",
+      "atlas_prop_rural",
+      "censo22_populacao",
+      "censo22_densidade",
+      "censo22_alfabetizacao_15_mais",
+      "censo22_idade_mediana",
+      "censo22_prop_indigena",
+      "censo22_prop_quilombola"
+    ],
+    "file_sha256": "4f9dab7f2f8a3a566116253bbfb92da56f0a9aaf195c796a03a5b5c952e20faf",
+    "content_sha256": "6286deebf962c8264bcdc7b57b870aec6e33840a9ea065013bcb4f562b48bc51",
+    "fontes": {
+      "basedosdados.br_bd_diretorios_brasil.municipio": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-11-05T17:55:42+00:00",
+        "linhas": 5571
+      },
+      "basedosdados.br_ibge_censo_2022.municipio": {
+        "tipo": "TABLE",
+        "modificada_em": "2024-11-28T14:27:17+00:00",
+        "linhas": 5570
+      },
+      "basedosdados.mundo_onu_adh.municipio": {
+        "tipo": "VIEW",
+        "modificada_em": "2021-07-18T16:30:40+00:00",
+        "linhas": 0,
+        "definicao_sha256": "676714e77deab2b8"
+      }
+    },
+    "linhagem_fase2": {}
+  },
+  "municipio_economia": {
+    "description": "PIB, população e FUNDEB por município",
+    "extracted_at": "2026-12-19T17:06:00+00:00",
+    "job_id": "97df9bdc-393b-457e-930e-477b89b3462d",
+    "query_sha256": "34f19cf43f24b807",
+    "bytes_billed": 0,
+    "rows": 22280,
+    "columns": [
+      "id_municipio",
+      "ano",
+      "populacao_estimada",
+      "pib_per_capita",
+      "pib_share_agro",
+      "pib_share_adm_publica",
+      "fundeb_invest_por_aluno",
+      "fundeb_invest_por_aluno_ef",
+      "fundeb_desp_professor_por_aluno",
+      "fundeb_material_didatico_por_aluno"
+    ],
+    "file_sha256": "733eec502c86e2541dab85efdb4d49cf4f8523cd67022b9df46a0a3bc7d8cd95",
+    "content_sha256": "ad981ef0428daa06af3711c823a83f1d16e02e48cfdc5641a252029a40f10015",
+    "fontes": {
+      "basedosdados.br_fnde_fundeb.indicador_municipal": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-10-05T13:28:22+00:00",
+        "linhas": 7221985
+      },
+      "basedosdados.br_ibge_pib.municipio": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-05-07T15:30:58+00:00",
+        "linhas": 122466
+      },
+      "basedosdados.br_ibge_populacao.municipio": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-01-28T00:34:18+00:00",
+        "linhas": 191099
+      }
+    },
+    "linhagem_fase2": {}
+  },
+  "eda_proficiencia": {
+    "description": "Histograma agregado de proficiência (somente EDA)",
+    "extracted_at": "2026-12-19T17:06:03+00:00",
+    "job_id": "21c8b4aa-066d-45a7-8592-14acf0788216",
+    "query_sha256": "15501f5936d9a8bd",
+    "bytes_billed": 0,
+    "rows": 129,
+    "columns": [
+      "ano",
+      "rede_canonica",
+      "faixa_proficiencia",
+      "n_alunos",
+      "peso"
+    ],
+    "file_sha256": "e45987345122a58fc9836898e62c40295a5ce64a2f666af4d59c47c781214fd1",
+    "content_sha256": "93c33159a5dc6a7b970d07101ea9c7f7f2359c7901e4efa08bd2d8d11c21a70f",
+    "fontes": {
+      "{project}.silver.alunos": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-11-03T00:28:23+00:00",
+        "linhas": 3867999
+      }
+    },
+    "linhagem_fase2": {
+      "{project}.silver.alunos": [
+        {
+          "run_id": "20261103T002534Z-7e1e21",
+          "processado_em": "2026-11-03T00:28:16.910263+00:00"
+        }
+      ]
+    }
+  },
+  "porte_escola": {
+    "description": "Inscritos por escola no ano t",
+    "extracted_at": "2026-12-19T17:05:21+00:00",
+    "job_id": "6296b9b0-59b6-44e3-9531-41ab612ee690",
+    "query_sha256": "10b8bf4809303416",
+    "bytes_billed": 0,
+    "rows": 79273,
+    "columns": [
+      "ano",
+      "id_escola",
+      "rede_canonica",
+      "escola_inscritos_t"
+    ],
+    "file_sha256": "3a10d2d0c0830995607b690360519c9cc0c51e641e7e2c4024308f5172049e7c",
+    "content_sha256": "d0544c75e275216288d6109065197141a4c9fd899ed7a7ed4de462be630ba2c0",
+    "fontes": {
+      "{project}.silver.alunos": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-11-03T00:28:23+00:00",
+        "linhas": 3867999
+      }
+    },
+    "linhagem_fase2": {
+      "{project}.silver.alunos": [
+        {
+          "run_id": "20261103T002534Z-7e1e21",
+          "processado_em": "2026-11-03T00:28:16.910263+00:00"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,88 @@
+"""CLI única do projeto: python -m src <comando>.
+
+Pipeline completo, com ingestão incremental, contratos, cache por etapa e linhagem:
+  python -m src pipeline            (BigQuery -> data/raw -> bases -> modelos -> relatórios -> notebooks)
+  python -m src pipeline --plano    (mostra o que rodaria, sem executar)
+
+Etapas individuais (debug): extract, build, eda, train-aluno, interpret, train-municipio, clusters.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+import time
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m src", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    ex = sub.add_parser("extract", help="Gold/Silver Fase 2 + fontes externas -> data/raw (BigQuery)")
+    ex.add_argument("--dry-run", action="store_true", help="só estima bytes processados (custo)")
+    ex.add_argument("--only", nargs="*", help="nomes das extrações")
+    ex.add_argument("--force", action="store_true", help="baixa mesmo se a origem não mudou")
+    sub.add_parser("build", help="data/raw -> data/processed (bases analíticas + contratos)")
+    sub.add_parser("eda", help="análise exploratória -> reports/eda + images/eda_*")
+    tr = sub.add_parser("train-aluno", help="modelo de aluno (tuning, CV, teste, ablação, equidade)")
+    tr.add_argument("--trials", type=int, default=None)
+    tr.add_argument("--skip-tuning", action="store_true")
+    sub.add_parser("interpret", help="SHAP, permutação e ganho do modelo de aluno")
+    sub.add_parser("train-municipio", help="taxa t+1, incerteza e risco de não atingir meta")
+    sub.add_parser("clusters", help="perfis territoriais de municípios")
+    pl = sub.add_parser("pipeline", help="ingestão -> validação -> build -> treino/teste -> relatórios (com cache)")
+    pl.add_argument("--plano", action="store_true", help="só mostra o que executaria")
+    pl.add_argument("--ate", help="executa até esta etapa (inclusive), com as anteriores necessárias")
+    pl.add_argument("--desde", help="força esta etapa e todas as que dependem dela")
+    pl.add_argument("--forcar", nargs="*", default=[], help="força etapas específicas")
+    pl.add_argument("--sem-ingestao", action="store_true", help="não consulta o BigQuery (usa data/raw)")
+    pl.add_argument("--forcar-ingestao", action="store_true", help="baixa todas as tabelas de novo")
+    pl.add_argument("--trials", type=int, default=None, help="trials do Optuna (padrão: settings.yaml)")
+    pl.add_argument("--skip-tuning", action="store_true", help="reaproveita os hiperparâmetros salvos")
+    sub.add_parser("all", help="atalho: pipeline --sem-ingestao")
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s | %(message)s",
+                        datefmt="%H:%M:%S")
+    t0 = time.time()
+    if args.cmd == "extract":
+        from src.data.extract import run
+        run(only=args.only, dry_run=args.dry_run, force=args.force)
+    elif args.cmd == "build":
+        from src.data.build import build_base_aluno, build_base_municipio
+        build_base_aluno()
+        build_base_municipio()
+    elif args.cmd == "eda":
+        from src.visualization.eda import run
+        run()
+    elif args.cmd == "train-aluno":
+        from src.modeling.train_aluno import run
+        run(n_trials=args.trials, skip_tuning=args.skip_tuning)
+    elif args.cmd == "interpret":
+        from src.evaluation.interpretability import run
+        run()
+    elif args.cmd == "train-municipio":
+        from src.modeling.municipal import run
+        run()
+    elif args.cmd == "clusters":
+        from src.modeling.clustering import run
+        run()
+    elif args.cmd in ("pipeline", "all"):
+        from src.pipeline import PipelineError, run
+        try:
+            if args.cmd == "all":
+                run(sem_ingestao=True)
+            else:
+                run(plano=args.plano, ate=args.ate, desde=args.desde, forcar=args.forcar,
+                    sem_ingestao=args.sem_ingestao, forcar_ingestao=args.forcar_ingestao, trials=args.trials,
+                    skip_tuning=args.skip_tuning)
+        except PipelineError as err:
+            logging.getLogger("src").error("%s", err)
+            return 1
+    logging.getLogger("src").info("%s concluído em %.1f min", args.cmd, (time.time() - t0) / 60)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
