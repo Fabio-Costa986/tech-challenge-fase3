@@ -1,0 +1,5 @@
+perfil,municipios,taxa_mediana,idhm_mediano,pobreza_criancas,rural,biblioteca,distorcao,regiao_predominante
+"P1 · Desempenho baixo, vulnerabilidade alta, rede rural, pouca biblioteca, predomínio Nordeste",884,55.23,0.589,56.63,0.393,0.441,7.55,Nordeste
+"P2 · Desempenho médio, vulnerabilidade alta, rede urbana",2063,59.94,0.632,44.065,0.252,0.671,6.5,Nordeste
+"P3 · Desempenho médio, vulnerabilidade baixa, rede urbana",1509,67.6,0.693,19.34,0.119,0.948,3.8,Sul
+"P4 · Desempenho alto, vulnerabilidade baixa, rede urbana, predomínio Sudeste",992,70.175,0.722,11.85,0.0,1.0,2.3,Sudeste

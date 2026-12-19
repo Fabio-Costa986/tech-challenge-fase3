@@ -1,0 +1,53 @@
+{
+  "run_id": "municipio-20261219T120105Z-sem-git",
+  "n_treino": 5396,
+  "regressao_oof": {
+    "persistencia": {
+      "mae": 12.514334714704306,
+      "rmse": 16.89291466543456,
+      "r2": 0.2343550986906241
+    },
+    "ridge": {
+      "mae": 9.019981129432766,
+      "rmse": 11.98024506928922,
+      "r2": 0.6149211886813242,
+      "skill_mae_vs_persistencia": 0.2792280744389619
+    },
+    "lgbm": {
+      "mae": 8.842638838697999,
+      "rmse": 11.824391722703725,
+      "r2": 0.624875149110409,
+      "skill_mae_vs_persistencia": 0.29339920656685614
+    }
+  },
+  "campeao": "lgbm",
+  "sigma": {
+    "a": 73.96480382993778,
+    "b": 4728.905368506146
+  },
+  "quantis_z": [
+    -1.2206879119277207,
+    1.1618603582873162
+  ],
+  "backtest_meta_2024": {
+    "n": 5232,
+    "taxa_nao_atingiu_real": 0.46712538226299694,
+    "roc_auc": 0.7911456951348661,
+    "brier": 0.18489023034273924,
+    "brier_regra_ingenua": 0.514717125382263,
+    "acuracia_p50": 0.7121559633027523,
+    "acuracia_regra_ingenua": 0.485282874617737,
+    "cobertura_intervalo_80": 0.7998517420311342,
+    "previsto_nao_atingir_medio": 0.46107778471084027
+  },
+  "inferencia_2025": {
+    "n": 5448,
+    "faixas": {
+      "baixo": 1621,
+      "critico": 1481,
+      "moderado": 1260,
+      "alto": 990
+    },
+    "p_medio_nao_atingir": 0.48824698248494985
+  }
+}

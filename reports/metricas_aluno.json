@@ -1,0 +1,161 @@
+{
+  "run_id": "aluno-20261219T114155Z-sem-git",
+  "split": {
+    "ano": 2024,
+    "alunos_treino": 1549227,
+    "alunos_teste": 302601,
+    "linhas_treino": 69013,
+    "linhas_teste": 13968,
+    "municipios_treino": 4528,
+    "municipios_teste": 989,
+    "prevalencia_treino": 0.40817859863048755,
+    "prevalencia_teste": 0.40710454419819203
+  },
+  "capacidade_intervencao": 0.3,
+  "limiares": {
+    "dummy": 0.4936749744307477,
+    "logreg": 0.48495543430523774,
+    "lgbm": 0.49151255682673695
+  },
+  "ece_oof_bruto": 0.008145287116452507,
+  "calibrado": false,
+  "cv": {
+    "dummy": {
+      "auc_treino_mean": 0.5,
+      "auc_treino_std": 0.0,
+      "auc_validacao_mean": 0.5,
+      "auc_validacao_std": 0.0
+    },
+    "lgbm": {
+      "auc_treino_mean": 0.675,
+      "auc_treino_std": 0.0034,
+      "auc_validacao_mean": 0.6572,
+      "auc_validacao_std": 0.0129
+    },
+    "logreg": {
+      "auc_treino_mean": 0.6612,
+      "auc_treino_std": 0.0032,
+      "auc_validacao_mean": 0.6573,
+      "auc_validacao_std": 0.012
+    }
+  },
+  "teste": {
+    "dummy": {
+      "roc_auc": 0.5,
+      "pr_auc": 0.40710454419819203,
+      "log_loss": 0.6907916614060343,
+      "brier": 0.24882230699212815,
+      "ece": 0.0,
+      "limiar": 0.4936749744307477,
+      "prevalencia": 0.40710454419819203,
+      "fracao_sinalizada": 0.0,
+      "precisao": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "acuracia_balanceada": 0.5,
+      "lift": 0.0
+    },
+    "logreg": {
+      "roc_auc": 0.6608815610614058,
+      "pr_auc": 0.550009385435088,
+      "log_loss": 0.6339630943419797,
+      "brier": 0.22260469450494877,
+      "ece": 0.018863256879875383,
+      "limiar": 0.48495543430523774,
+      "prevalencia": 0.40710454419819203,
+      "fracao_sinalizada": 0.281551742519162,
+      "precisao": 0.5668377265152096,
+      "recall": 0.39202252075147975,
+      "f1": 0.4634943518390034,
+      "acuracia_balanceada": 0.5931621056893761,
+      "lift": 1.392364036691406,
+      "roc_auc_ic95": {
+        "estimativa": 0.6608815610614058,
+        "ic95_inf": 0.6451859991454246,
+        "ic95_sup": 0.6786964049596131,
+        "reps": 300
+      }
+    },
+    "lgbm": {
+      "roc_auc": 0.6594769932766114,
+      "pr_auc": 0.5495447188926251,
+      "log_loss": 0.6338941876463926,
+      "brier": 0.2226443721611516,
+      "ece": 0.016139431550830967,
+      "limiar": 0.49151255682673695,
+      "prevalencia": 0.40710454419819203,
+      "fracao_sinalizada": 0.24419298281184948,
+      "precisao": 0.5762158197485147,
+      "recall": 0.3456307765979236,
+      "f1": 0.43208473526292207,
+      "acuracia_balanceada": 0.5855444183232048,
+      "lift": 1.415400117636598,
+      "roc_auc_ic95": {
+        "estimativa": 0.6594769932766114,
+        "ic95_inf": 0.6426310346622582,
+        "ic95_sup": 0.6772358074713691,
+        "reps": 300
+      },
+      "diff_auc_vs_logreg": {
+        "estimativa": -0.0014045677847944749,
+        "ic95_inf": -0.005768153418981242,
+        "ic95_sup": 0.002455566252433781,
+        "reps": 300
+      }
+    },
+    "lgbm_estrutural": {
+      "roc_auc": 0.6464030947476193,
+      "pr_auc": 0.5350128741112915,
+      "log_loss": 0.6414126232843198,
+      "brier": 0.22575417294199554,
+      "ece": 0.014819798573011533,
+      "limiar": 0.46884954619124425,
+      "prevalencia": 0.40710454419819203,
+      "fracao_sinalizada": 0.3001846781464254,
+      "precisao": 0.5495326305958468,
+      "recall": 0.405206176637675,
+      "f1": 0.46646059528388384,
+      "acuracia_balanceada": 0.5885666245739923,
+      "lift": 1.3498562922655957,
+      "diff_auc_vs_completo": {
+        "estimativa": -0.0130738985289921,
+        "ic95_inf": -0.020455110814019073,
+        "ic95_sup": -0.0052837409712309475,
+        "reps": 300
+      }
+    }
+  },
+  "temporal": {
+    "teste_municipios": {
+      "roc_auc": 0.6395956322044015,
+      "ece": 0.012848099431022055,
+      "n": 13968,
+      "prev_obs": 0.40710454419819203,
+      "prev_prevista": 0.41009283538746366
+    },
+    "2024_completo": {
+      "roc_auc": 0.6266289680415775,
+      "ece": 0.012804556834272335,
+      "n": 82981,
+      "prev_obs": 0.40800377571103624,
+      "prev_prevista": 0.40962559898754564
+    },
+    "2024_SP (UF ausente em 2023)": {
+      "roc_auc": 0.5495668443470716,
+      "ece": 0.05314199990575296,
+      "n": 12092,
+      "prev_obs": 0.41864550978476517,
+      "prev_prevista": 0.3655035098790122
+    }
+  },
+  "params_lgbm": {
+    "n_estimators": 900,
+    "learning_rate": 0.020155031638266013,
+    "num_leaves": 16,
+    "min_child_weight": 6.6929563176912135,
+    "subsample": 0.7352355621343893,
+    "colsample_bytree": 0.6118827447356383,
+    "reg_lambda": 16.403812739275406,
+    "min_split_gain": 0.40873468720464684
+  }
+}
