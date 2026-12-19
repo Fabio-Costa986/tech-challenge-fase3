@@ -7,7 +7,7 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import log_loss, roc_auc_score
 
-from src.data.build import _lag_ultimo_valido, anos_inep_validos, comprimir_alunos
+from src.data.build import _lag_ultimo_valido, anos_inep_validos, comprimir_alunos, comprimir_alunos_arquivo
 
 
 def _inep(ano, horas, sup, aband, dist):
@@ -56,3 +56,22 @@ def test_compressao_sem_perda_preserva_verossimilhanca_e_auc():
                       log_loss(yc, pc, sample_weight=comp["peso_aluno"]))
     assert np.isclose(roc_auc_score(ya, pa, sample_weight=alunos["peso_aluno"]),
                       roc_auc_score(yc, pc, sample_weight=comp["peso_aluno"]))
+
+
+def test_compressao_em_lotes_identica_a_compressao_em_memoria(tmp_path):
+    """Lotes de 37 linhas espalham a mesma escola por vários lotes: a re-agregação tem de ser exata."""
+    rng = np.random.default_rng(1)
+    n = 2000
+    escola = rng.integers(0, 60, n)
+    alunos = pd.DataFrame({
+        "ano": rng.choice([2023, 2024], n), "id_aluno": np.arange(n).astype(str),
+        "id_escola": escola.astype(str), "id_municipio": (2900000 + escola // 6).astype(str),
+        "sigla_uf": "BA", "rede_canonica": np.where(escola % 2, "municipal", "estadual"),
+        "caderno": rng.integers(1, 20, n), "peso_aluno": rng.uniform(0.5, 2, n),
+        "alfabetizado": rng.random(n) > 0.4})
+    alunos.to_parquet(tmp_path / "alunos.parquet", index=False)
+    k = ["ano", "id_escola", "rede_canonica", "nao_alfabetizado"]
+    esperado = comprimir_alunos(alunos).sort_values(k).reset_index(drop=True)
+    obtido = comprimir_alunos_arquivo(tmp_path / "alunos.parquet", batch_size=37).sort_values(k).reset_index(drop=True)
+    pd.testing.assert_frame_equal(obtido[esperado.columns], esperado, check_dtype=False, rtol=1e-12)
+    assert obtido["n_alunos"].sum() == n
