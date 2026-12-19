@@ -199,3 +199,33 @@ def test_todas_as_etapas_do_projeto_rodam_isoladas_por_padrao():
     assert {e.nome for e in etapas} == set(FUNCOES)
     assert all(e.executar.__name__ == f"isolada_{e.nome}" for e in etapas)
     assert all(e.executar is FUNCOES[e.nome] for e in etapas_projeto(isolar=False))
+
+
+def test_assinatura_ignora_fim_de_linha_do_codigo(raiz):
+    """Checkout em Windows (CRLF) e Linux (LF) do mesmo código: mesma assinatura, cache preservado."""
+    from src.pipeline import _Hashes, assinatura
+    etapa = Etapa("x", lambda ctx: None, codigo=("mod.py",))
+    (raiz / "mod.py").write_bytes(b"a = 1\nb = 2\n")
+    lf = assinatura(etapa, raiz, _Hashes({}), {}, {})
+    (raiz / "mod.py").write_bytes(b"a = 1\r\nb = 2\r\n")
+    assert assinatura(etapa, raiz, _Hashes({}), {}, {}) == lf
+    (raiz / "mod.py").write_bytes(b"a = 1\nb = 3\n")
+    assert assinatura(etapa, raiz, _Hashes({}), {}, {}) != lf
+
+
+def test_validacao_em_lotes_equivale_a_validacao_em_memoria(tmp_path):
+    """Lotes pequenos forçam a chave duplicada a cair em lotes diferentes: precisa ser detectada."""
+    from src.data.contracts import validate_raw_arquivo
+    base = _base_hist()
+    base.to_parquet(tmp_path / "ok.parquet", index=False)
+    assert validate_raw_arquivo("historico_municipio", tmp_path / "ok.parquet", batch_size=777) == \
+        validate_raw("historico_municipio", base)
+    pd.concat([base, base.iloc[[0]]]).to_parquet(tmp_path / "dup.parquet", index=False)
+    with pytest.raises(ContractError, match="duplicada"):
+        validate_raw_arquivo("historico_municipio", tmp_path / "dup.parquet", batch_size=777)
+    base.assign(taxa_alfabetizacao=101.0).to_parquet(tmp_path / "faixa.parquet", index=False)
+    with pytest.raises(ContractError, match="fora de"):
+        validate_raw_arquivo("historico_municipio", tmp_path / "faixa.parquet", batch_size=777)
+    base.assign(taxa_microdado_sem_peso_ERRADA=1.0).to_parquet(tmp_path / "proib.parquet", index=False)
+    with pytest.raises(ContractError, match="proibida"):
+        validate_raw_arquivo("historico_municipio", tmp_path / "proib.parquet")

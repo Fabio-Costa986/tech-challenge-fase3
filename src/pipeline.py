@@ -116,6 +116,9 @@ def descendentes(etapas: list[Etapa], nome: str) -> set[str]:
     return out
 
 
+TEXTO = {".py", ".sql", ".yaml", ".yml", ".toml", ".md", ".json", ".csv", ".txt", ".ipynb"}
+
+
 class _Hashes:
     """SHA-256 de arquivos com memo por (mtime, tamanho): re-hash só do que mudou no disco."""
 
@@ -129,9 +132,14 @@ class _Hashes:
         if m and m[0] == st.st_mtime_ns and m[1] == st.st_size:
             return m[2]
         h = hashlib.sha256()
-        with open(p, "rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 20), b""):
-                h.update(chunk)
+        if p.suffix.lower() in TEXTO:
+            # Fim de linha normalizado: o mesmo código tem a mesma assinatura em Windows (CRLF) e Linux (LF),
+            # e um checkout que só troca o fim de linha não invalida o cache.
+            h.update(p.read_bytes().replace(b"\r\n", b"\n"))
+        else:
+            with open(p, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
         self.memo[chave] = [st.st_mtime_ns, st.st_size, h.hexdigest()]
         return h.hexdigest()
 
@@ -240,16 +248,15 @@ def _ingestao(ctx: dict) -> dict:
 
 
 def _validar(ctx: dict) -> dict:
-    import pandas as pd
 
     from src.config import settings
-    from src.data.contracts import RAW_CONTRACTS, validate_raw
+    from src.data.contracts import RAW_CONTRACTS, validate_raw_arquivo
     from src.modeling.registry import write_json
 
     s = settings()
     resumo = {}
     for nome in RAW_CONTRACTS:
-        resumo[nome] = validate_raw(nome, pd.read_parquet(s.path("raw") / f"{nome}.parquet"))
+        resumo[nome] = validate_raw_arquivo(nome, s.path("raw") / f"{nome}.parquet")
         log.info("  contrato raw OK: %-26s %s", nome, resumo[nome])
     write_json(resumo, s.path("reports") / "pipeline" / "validacao_raw.json")
     return resumo
