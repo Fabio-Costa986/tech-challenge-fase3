@@ -1,0 +1,29 @@
+# ambiente
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+# segredos e identificadores de nuvem
+.env
+*.json.key
+# dados (extração reproduzível via `python -m src extract`; manifesto versionado)
+data/raw/*.parquet
+data/processed/*.parquet
+!data/**/.gitkeep
+# artefatos de modelo (reproduzíveis; metadados versionados)
+models/**/model.joblib
+# logs
+reports/log_*.txt
+
+# estado local do pipeline (cache por máquina) e logs/registros de cada execução
+reports/pipeline/estado.json
+reports/pipeline/execucoes/
+data/raw/*.parquet.tmp
+
+# saídas de predição por escola (pseudonimizadas, regeneradas pelo pipeline)
+reports/*.parquet
+reports/junit.xml
+# enunciado do curso (material de terceiros, não redistribuir)
+docs/*.pdf

@@ -1,0 +1,71 @@
+# Portão de qualidade: todo PR para a main passa por lint, testes e um smoke test do pipeline.
+# Com a proteção de branch da main exigindo estes checks, nada entra sem passar aqui.
+# Não usa credenciais GCP: o pipeline roda em modo plano e sem ingestão; os testes usam dados sintéticos.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==$(grep -E '^ruff==' requirements.txt | cut -d= -f3)
+      - run: ruff check src tests app scripts
+
+  testes:
+    name: Testes (vazamento, contratos, pipeline sklearn, orquestração, métricas)
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q --junitxml=reports/junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: junit
+          path: reports/junit.xml
+
+  smoke:
+    name: Smoke test do pipeline
+    needs: testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: CLI e DAG de etapas (plano, sem BigQuery)
+        run: |
+          python -m src --help
+          python -m src pipeline --plano --sem-ingestao
+      - name: Gerador de notebooks
+        run: python scripts/gerar_notebooks.py
+      - name: Nenhum identificador de projeto GCP versionado
+        run: |
+          if git grep -nE "ALFAB_GCP_PROJECT=[a-z]" -- . ':!.env.example'; then
+            echo "identificador de projeto GCP encontrado em arquivo versionado"; exit 1
+          fi

@@ -1,0 +1,27 @@
+# Versões fixadas: reprodutibilidade do treino (registradas também em models/*/metadata.json)
+pandas==2.2.3
+numpy==2.1.3
+scikit-learn==1.6.1
+lightgbm==4.6.0
+shap==0.47.2
+optuna==4.3.0
+scipy==1.15.2
+statsmodels==0.14.4
+pyarrow==19.0.1
+pyyaml==6.0.2
+joblib==1.4.2
+matplotlib==3.10.1
+seaborn==0.13.2
+plotly==6.0.1
+streamlit==1.44.1
+# extração (somente se for reextrair do BigQuery)
+google-cloud-bigquery==3.31.0
+google-cloud-bigquery-storage==2.30.0
+db-dtypes==1.4.2
+# desenvolvimento
+pytest==8.3.5
+ruff==0.11.6
+jupyter==1.1.1
+nbconvert==7.16.6
+nbformat==5.10.4
+ipykernel==6.29.5
