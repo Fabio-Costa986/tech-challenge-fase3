@@ -40,6 +40,12 @@ def main(argv: list[str] | None = None) -> int:
     pl.add_argument("--forcar-ingestao", action="store_true", help="baixa todas as tabelas de novo")
     pl.add_argument("--trials", type=int, default=None, help="trials do Optuna (padrão: settings.yaml)")
     pl.add_argument("--skip-tuning", action="store_true", help="reaproveita os hiperparâmetros salvos")
+    pl.add_argument("--sem-isolamento", action="store_true",
+                    help="roda todas as etapas no mesmo processo (depuração; usa mais memória)")
+    et = sub.add_parser("etapa", help="(interno) executa uma etapa do pipeline em processo isolado")
+    et.add_argument("nome")
+    et.add_argument("--ctx", default="{}")
+    et.add_argument("--saida", required=True)
     sub.add_parser("all", help="atalho: pipeline --sem-ingestao")
     args = parser.parse_args(argv)
 
@@ -68,6 +74,17 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "clusters":
         from src.modeling.clustering import run
         run()
+    elif args.cmd == "etapa":
+        import json
+        import os
+        from pathlib import Path
+
+        from src.pipeline import ENV_LOG, executar_etapa_no_processo
+        if os.environ.get(ENV_LOG):  # mesmo arquivo de log da execução do orquestrador
+            fh = logging.FileHandler(os.environ[ENV_LOG], encoding="utf-8")
+            fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s | %(message)s"))
+            logging.getLogger().addHandler(fh)
+        return executar_etapa_no_processo(args.nome, json.loads(args.ctx), Path(args.saida))
     elif args.cmd in ("pipeline", "all"):
         from src.pipeline import PipelineError, run
         try:
@@ -76,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 run(plano=args.plano, ate=args.ate, desde=args.desde, forcar=args.forcar,
                     sem_ingestao=args.sem_ingestao, forcar_ingestao=args.forcar_ingestao, trials=args.trials,
-                    skip_tuning=args.skip_tuning)
+                    skip_tuning=args.skip_tuning, isolar=not args.sem_isolamento)
         except PipelineError as err:
             logging.getLogger("src").error("%s", err)
             return 1
