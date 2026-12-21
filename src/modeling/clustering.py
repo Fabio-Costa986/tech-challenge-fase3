@@ -1,9 +1,10 @@
 """Perfis territoriais: quais municípios têm padrões semelhantes?
 
 Pipeline não supervisionado: imputação (mediana) -> QuantileTransformer (normal) -> PCA (90% da
-variância) -> KMeans. Escolha de k por três critérios em conjunto: silhueta, Calinski-Harabasz e
-ESTABILIDADE (ARI médio entre ajustes em reamostras bootstrap). Um agrupamento que muda a cada
-amostra não serve para orientar política pública, mesmo com boa silhueta.
+variância) -> KMeans. Escolha de k por critérios em conjunto: silhueta, Calinski-Harabasz,
+Davies-Bouldin (menor = grupos mais compactos e separados; informativo) e ESTABILIDADE (ARI médio
+entre ajustes em reamostras bootstrap). Um agrupamento que muda a cada amostra não serve
+para orientar política pública, mesmo com boa silhueta.
 """
 
 from __future__ import annotations
@@ -15,7 +16,12 @@ import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.impute import SimpleImputer
-from sklearn.metrics import adjusted_rand_score, calinski_harabasz_score, silhouette_score
+from sklearn.metrics import (
+    adjusted_rand_score,
+    calinski_harabasz_score,
+    davies_bouldin_score,
+    silhouette_score,
+)
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import QuantileTransformer
 
@@ -99,6 +105,7 @@ def run() -> dict:
         km = KMeans(k, n_init=10, random_state=seed).fit(Z)
         rows.append({"k": k, "silhueta": silhouette_score(Z, km.labels_, sample_size=3000, random_state=seed),
                      "calinski_harabasz": calinski_harabasz_score(Z, km.labels_),
+                     "davies_bouldin": davies_bouldin_score(Z, km.labels_),
                      "estabilidade_ari": estabilidade(Z, k, seed), "inercia": km.inertia_})
     sel = pd.DataFrame(rows)
     # Regra: entre os k estáveis (ARI >= 0,80), o MENOR k cuja silhueta fica a até 0,03 da melhor.

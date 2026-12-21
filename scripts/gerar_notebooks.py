@@ -156,13 +156,22 @@ display(cv.groupby("modelo")[["auc_treino", "auc_validacao"]].agg(["mean", "std"
 display(Image(IMG / "aluno_gap_overfitting.png"))"""),
         md("## Teste final (municípios nunca vistos)"),
         code("""te = pd.DataFrame(m["teste"]).T
-cols = ["roc_auc", "pr_auc", "log_loss", "brier", "ece", "precisao", "recall", "f1", "acuracia_balanceada", "lift"]
+cols = ["roc_auc", "pr_auc", "log_loss", "brier", "ece", "precisao", "recall", "especificidade", "f1",
+        "acuracia", "acuracia_balanceada", "lift"]
 display(te[cols])
 print("IC95% AUC LightGBM:", m["teste"]["lgbm"]["roc_auc_ic95"])
 print("Diferença pareada AUC LightGBM - logística:", m["teste"]["lgbm"]["diff_auc_vs_logreg"])
 print("Diferença AUC sem histórico - completo:", m["teste"]["lgbm_estrutural"]["diff_auc_vs_completo"])"""),
         code("""for f in ["aluno_comparacao_modelos.png", "aluno_roc_pr.png", "aluno_calibracao.png"]:
     display(Image(IMG / f))"""),
+        md("""## Decisão: matriz de confusão e escolha do limiar
+Positivo = não alfabetizado; sinalizado = p ≥ limiar. Unidade: alunos estimados pelo peso amostral.
+Os limiares por capacidade são calculados nas predições OOF do **treino** e aplicados ao teste."""),
+        code("""mc = j("aluno_matriz_confusao.json")["matriz_confusao"]
+display(pd.DataFrame(mc).T[["limiar", "vp", "fp", "fn", "vn", "recall", "especificidade", "precisao", "acuracia"]])
+display(Image(IMG / "aluno_matriz_confusao.png"))
+pd.read_csv(REP / "aluno_limiares.csv")[["capacidade", "fracao_sinalizada", "precisao", "recall",
+                                         "especificidade", "f1", "lift"]].round(3)"""),
         md("""## Contra o teto: quanto do alcançável o modelo captura?"""),
         code("""eda = j("eda/eda_resumo.json")
 auc = m["teste"]["lgbm"]["roc_auc"]

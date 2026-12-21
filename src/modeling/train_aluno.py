@@ -9,6 +9,8 @@ Desenho experimental (docs/adr/ADR-002 e ADR-003):
   4. Ajuste final no treino, avaliação única no teste com IC por bootstrap de municípios.
   5. Ablação (sem histórico) e teste temporal (treina 2023 -> testa 2024, conjunto estrutural).
   6. Equidade: desempenho e calibração por região, rede, localização e área diferenciada.
+  7. Decisão: matriz de confusão no limiar operacional e tabela de limiares por capacidade
+     (limiares calculados nas predições OOF do treino, aplicados ao teste).
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from src.visualization import theme as T
 log = logging.getLogger(__name__)
 
 SUBGRUPOS = ["regiao", "rede_canonica", "capital_uf", "amazonia_legal", "porte_escola"]
+CAPACIDADES = (0.10, 0.20, 0.30, 0.40, 0.50)
 
 
 def _xyw(df: pd.DataFrame):
@@ -182,6 +185,7 @@ def run(n_trials: int | None = None, skip_tuning: bool = False) -> dict:
     te_pred["p_lgbm"] = preds["lgbm"]
     te_pred["p_logreg"] = preds["logreg"]
     equidade = avaliar_equidade(te_pred, lim_por_modelo["lgbm"], rep_dir, fig_dir)
+    avaliar_decisao(te_pred, lim_por_modelo, oof_cal, w_tr, cap, rep_dir, fig_dir)
     te_pred.to_parquet(rep_dir / "predicoes_teste_aluno.parquet", index=False)
 
     # ------------------------------------------------------------ 6. predições fora-da-amostra p/ 2024 inteiro
@@ -230,6 +234,50 @@ def avaliar_equidade(te_pred: pd.DataFrame, limiar: float, rep_dir, fig_dir) -> 
         P.salvar(fig, fig_dir / "aluno_equidade_regiao.png",
                  "Teste: 20% dos municípios, 2024. Linha tracejada: acaso (0,5).")
     return equidade
+
+
+def avaliar_decisao(te_pred: pd.DataFrame, limiares: dict[str, float], p_oof: np.ndarray, w_oof: np.ndarray,
+                    cap: float, rep_dir, fig_dir) -> dict:
+    """Matriz de confusão (alunos ponderados) no limiar operacional de cada modelo e tabela de limiares
+    do LightGBM por capacidade de intervenção. Os limiares vêm do treino (OOF), nunca do teste.
+    Reexecutável a partir das predições salvas, sem re-treinar."""
+    c = catalog()
+    y, w = te_pred[c.target].to_numpy(), te_pred[c.weight].to_numpy()
+    matrizes = {nome: M.matriz_confusao(y, te_pred[f"p_{nome}"].to_numpy(), w, limiares[nome])
+                for nome in ("lgbm", "logreg") if f"p_{nome}" in te_pred}
+    capacidades = sorted({*CAPACIDADES, cap})
+    tab = M.tabela_limiares(y, te_pred["p_lgbm"].to_numpy(), w, capacidades, p_ref=p_oof, w_ref=w_oof)
+    tab.to_csv(rep_dir / "aluno_limiares.csv", index=False)
+    saida = {"positivo": "não alfabetizado", "previsto_positivo": "sinalizado (p >= limiar)",
+             "unidade": "alunos estimados (soma do peso amostral) no teste", "capacidade_operacional": cap,
+             "matriz_confusao": matrizes}
+    write_json(saida, rep_dir / "aluno_matriz_confusao.json")
+    fig, _ = P.matriz_confusao(matrizes, "Matriz de confusão no teste",
+                               f"limiar operacional: {100 * cap:.0f}% dos alunos de maior risco (definido no treino)")
+    P.salvar(fig, fig_dir / "aluno_matriz_confusao.png",
+             "Teste: 20% dos municípios, 2024. Alunos estimados pelo peso amostral.")
+    return {"matriz_confusao": matrizes, "limiares": tab}
+
+
+def reavaliar() -> dict:
+    """Recalcula as métricas de decisão e equidade a partir das predições salvas pelo último treino
+    (reports/predicoes_*.parquet), sem re-treinar. Atualiza metricas_aluno.json só nas chaves derivadas
+    das predições (mesmos números, mais métricas)."""
+    s = settings()
+    rep_dir, fig_dir = s.path("reports"), s.path("figures")
+    c = catalog()
+    resumo = json.loads((rep_dir / "metricas_aluno.json").read_text(encoding="utf-8"))
+    te_pred = pd.read_parquet(rep_dir / "predicoes_teste_aluno.parquet")
+    oof = pd.read_parquet(rep_dir / "predicoes_fora_amostra_2024.parquet").query("origem == 'oof'")
+    cap, limiares = resumo["capacidade_intervencao"], resumo["limiares"]
+    avaliar_equidade(te_pred, limiares["lgbm"], rep_dir, fig_dir)
+    dec = avaliar_decisao(te_pred, limiares, oof["p"].to_numpy(), oof[c.weight].to_numpy(), cap, rep_dir, fig_dir)
+    y, w = te_pred[c.target].to_numpy(), te_pred[c.weight].to_numpy()
+    for nome in ("lgbm", "logreg"):
+        resumo["teste"][nome].update(M.classificacao(y, te_pred[f"p_{nome}"].to_numpy(), w, limiares[nome]))
+    write_json(resumo, rep_dir / "metricas_aluno.json")
+    log.info("reavaliação: matriz de confusão e %d limiares a partir de %s", len(dec["limiares"]), resumo["run_id"])
+    return dec
 
 
 def _figuras(y_te, w_te, preds, p_estr, oofs, oof_cal, y_tr, w_tr, cv_df, res, equidade, fig_dir):

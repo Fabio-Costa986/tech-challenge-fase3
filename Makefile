@@ -1,7 +1,7 @@
 # Pipeline reproduzível. Windows sem make: rode os comandos python equivalentes.
 PY ?= python
 
-.PHONY: setup test lint pipeline pipeline-plano extract-dry extract build eda train-aluno interpret train-municipio clusters all notebooks app
+.PHONY: setup test lint pipeline pipeline-plano extract-dry extract build eda train-aluno avaliar-aluno interpret train-municipio clusters all notebooks app
 
 setup:            ## ambiente
 	$(PY) -m pip install -r requirements.txt
@@ -24,6 +24,8 @@ eda:
 	$(PY) -m src eda
 train-aluno:
 	$(PY) -m src train-aluno
+avaliar-aluno:  ## matriz de confusão, limiares e equidade a partir das predições salvas (sem re-treino)
+	$(PY) -m src avaliar-aluno
 interpret:
 	$(PY) -m src interpret
 train-municipio:
