@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -229,3 +231,53 @@ def test_validacao_em_lotes_equivale_a_validacao_em_memoria(tmp_path):
     base.assign(taxa_microdado_sem_peso_ERRADA=1.0).to_parquet(tmp_path / "proib.parquet", index=False)
     with pytest.raises(ContractError, match="proibida"):
         validate_raw_arquivo("historico_municipio", tmp_path / "proib.parquet")
+
+
+# ------------------------------------------------------------------ trava de execução única
+def test_trava_impede_segunda_execucao_e_libera_no_fim(tmp_path):
+    from src.pipeline import PipelineEmExecucaoError, TravaExecucao
+
+    caminho = tmp_path / ".trava"
+    with TravaExecucao(caminho):
+        assert caminho.exists()
+        with pytest.raises(PipelineEmExecucaoError, match="já existe um pipeline em execução"):
+            TravaExecucao(caminho).adquirir()
+    assert not caminho.exists()
+    TravaExecucao(caminho).adquirir()  # livre de novo
+
+
+def test_trava_orfa_de_processo_morto_e_descartada(tmp_path):
+    import json
+
+    from src.pipeline import TravaExecucao
+
+    caminho = tmp_path / ".trava"
+    caminho.write_text(json.dumps({"pid": 2**22 + 12345, "criado_em": 1.0, "inicio": "ontem"}), encoding="utf-8")
+    t = TravaExecucao(caminho)
+    t.adquirir()
+    assert json.loads(caminho.read_text(encoding="utf-8"))["pid"] == os.getpid()
+    t.liberar()
+
+
+def test_trava_com_pid_reaproveitado_e_orfa(tmp_path):
+    # Mesmo PID vivo, mas instante de criação diferente: é outro processo (PID reaproveitado pelo SO).
+    import json
+
+    from src.pipeline import TravaExecucao
+
+    caminho = tmp_path / ".trava"
+    caminho.write_text(json.dumps({"pid": os.getpid(), "criado_em": 123.0}), encoding="utf-8")
+    t = TravaExecucao(caminho)
+    t.adquirir()
+    t.liberar()
+    assert not caminho.exists()
+
+
+def test_trava_corrompida_e_descartada(tmp_path):
+    from src.pipeline import TravaExecucao
+
+    caminho = tmp_path / ".trava"
+    caminho.write_text("{lixo", encoding="utf-8")
+    with TravaExecucao(caminho):
+        pass
+    assert not caminho.exists()

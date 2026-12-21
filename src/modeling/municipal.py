@@ -156,6 +156,10 @@ def run() -> dict:
     a, b = sigma_hetero(resid, n)
     sig = _sigma(a, b, n)
     z = resid / sig
+    # Resíduos normalizados OOF: a distribuição empírica que dá P(não atingir). Salvos para que a validação do
+    # radar (src/evaluation/radar_2025.py) recalcule o risco com exatamente a mesma regra.
+    pd.DataFrame({"id_municipio": treino["id_municipio"].astype(str), "z": z}).to_csv(
+        rep / "municipio_residuos_oof.csv", index=False)
     q_lo, q_hi = np.quantile(z, [cfg["alpha_conformal"] / 2, 1 - cfg["alpha_conformal"] / 2])
     cobertura = float(np.mean((y >= yhat + q_lo * sig) & (y <= yhat + q_hi * sig)))
 

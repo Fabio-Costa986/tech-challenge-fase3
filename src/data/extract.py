@@ -66,6 +66,8 @@ def extractions() -> list[Extraction]:
                    "PIB, população e FUNDEB por município"),
         Extraction("eda_proficiencia", "eda_proficiencia.sql", {"anos": anos, "redes": redes},
                    "Histograma agregado de proficiência (somente EDA)"),
+        Extraction("resultado_uf", "resultado_uf.sql", {},
+                   "Resultado oficial e meta por UF (somente validação do radar 2025)"),
     ]
 
 

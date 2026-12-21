@@ -19,6 +19,7 @@ reports/log_*.txt
 
 # estado local do pipeline (cache por máquina) e logs/registros de cada execução
 reports/pipeline/estado.json
+reports/pipeline/.trava
 reports/pipeline/execucoes/
 data/raw/*.parquet.tmp
 
