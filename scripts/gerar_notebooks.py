@@ -238,6 +238,24 @@ desvio alto e contexto vulnerável são candidatos a **estudo de boas práticas*
         code("""cols = ["nome_municipio", "sigla_uf", "taxa_2024", "taxa_esperada_contexto", "desvio_positivo_pp"]
 display(r.sort_values("desvio_positivo_pp", ascending=False)[cols].head(15))
 display(Image(IMG / "municipio_mapa_desvio_positivo.png"))"""),
+        md("""## Validação do radar com o resultado oficial de 2025
+O resultado de 2025 só existe por UF (rede pública). Agregamos as previsões municipais por UF (ponderadas pelos
+avaliados de 2024) e comparamos a **variação** 2024 → 2025 prevista com a observada.
+Gerado por `python -m src validar-radar` (etapa `validacao_radar` do pipeline)."""),
+        code("""v = j("validacao_radar_2025.json")
+display(pd.Series({k: v[k] for k in ("ufs_comparadas", "delta_previsto_medio_pp", "delta_observado_medio_pp")}))
+display(pd.Series(v["erro_delta"])); display(pd.Series(v["metas_uf_2025"]))
+display(Image(IMG / "radar_2025_validacao_uf.png"))
+cols = ["sigla_uf", "taxa_2024_agregada", "oficial_municipal_2024", "taxa_2025_prevista", "oficial_publica_2025",
+        "delta_previsto_pp", "delta_observado_pp", "erro_delta_pp", "meta_2025", "status_oficial_2025"]
+pd.read_csv(REP / "validacao_radar_2025_uf.csv")[cols].sort_values("erro_delta_pp").round(1)"""),
+        md("""### Sensibilidade: radar atualizado pelo erro de cada UF
+Desloca a previsão de cada município pelo erro da sua UF e recalcula P(não atingir) com a mesma regra do radar.
+Não é métrica do modelo: mostra quanto a leitura do radar muda com a informação de 2025."""),
+        code("""sa = v["sensibilidade_ajuste_uf"]
+display(pd.DataFrame({"publicado": sa["faixas_publicadas"], "ajustado": sa["faixas_ajustadas"]}))
+print("municípios que mudam de faixa:", sa["municipios_que_mudam_de_faixa"])
+pd.DataFrame(sa["transicao"]).T.rename_axis("publicado \\ ajustado")"""),
     ])
 
 

@@ -4,7 +4,7 @@ Pipeline completo, com ingestão incremental, contratos, cache por etapa e linha
   python -m src pipeline            (BigQuery -> data/raw -> bases -> modelos -> relatórios -> notebooks)
   python -m src pipeline --plano    (mostra o que rodaria, sem executar)
 
-Etapas individuais (debug): extract, build, eda, train-aluno, avaliar-aluno, interpret, train-municipio, clusters.
+Etapas individuais (debug): extract, build, eda, train-aluno, avaliar-aluno, interpret, train-municipio, clusters, validar-radar.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("interpret", help="SHAP, permutação e ganho do modelo de aluno")
     sub.add_parser("train-municipio", help="taxa t+1, incerteza e risco de não atingir meta")
     sub.add_parser("clusters", help="perfis territoriais de municípios")
+    sub.add_parser("validar-radar", help="radar 2025 x resultado oficial 2025 por UF")
     pl = sub.add_parser("pipeline", help="ingestão -> validação -> build -> treino/teste -> relatórios (com cache)")
     pl.add_argument("--plano", action="store_true", help="só mostra o que executaria")
     pl.add_argument("--ate", help="executa até esta etapa (inclusive), com as anteriores necessárias")
@@ -77,6 +78,9 @@ def main(argv: list[str] | None = None) -> int:
         run()
     elif args.cmd == "clusters":
         from src.modeling.clustering import run
+        run()
+    elif args.cmd == "validar-radar":
+        from src.evaluation.radar_2025 import run
         run()
     elif args.cmd == "etapa":
         import json

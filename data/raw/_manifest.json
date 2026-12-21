@@ -7,7 +7,8 @@
     "municipio_inep": 0.03,
     "municipio_socioeconomico": 0.0008,
     "municipio_economia": 0.0,
-    "eda_proficiencia": 0.1216
+    "eda_proficiencia": 0.1216,
+    "resultado_uf": 0.004
   },
   "alunos": {
     "description": "Alunos avaliados (Silver Fase 2), sem proficiência",
@@ -388,6 +389,51 @@
         {
           "run_id": "20261103T002534Z-7e1e21",
           "processado_em": "2026-11-03T00:28:16.910263+00:00"
+        }
+      ]
+    }
+  },
+  "resultado_uf": {
+    "description": "Resultado oficial e meta por UF (somente validação do radar 2025)",
+    "extracted_at": "2026-12-21T12:04:53+00:00",
+    "job_id": "60525279-1298-4981-b2e1-7e341a351bad",
+    "query_sha256": "52bd012571a8582a",
+    "bytes_billed": 20971520,
+    "rows": 172,
+    "columns": [
+      "sigla_uf",
+      "rede_canonica",
+      "ano",
+      "taxa_alfabetizacao",
+      "fonte_resultado",
+      "meta_pactuada_pct",
+      "status_meta"
+    ],
+    "file_sha256": "33cf4a169a83f6607ffb8bffc304592bdec2900b95e3a002d5523cd68677704f",
+    "content_sha256": "9e825c6768e541bb341f7aff809db15e3cacb5f7a6e7195079f5424aae55e9b0",
+    "fontes": {
+      "{project}.gold.meta_vs_resultado": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-11-03T00:31:28+00:00",
+        "linhas": 37755
+      },
+      "{project}.gold.resultado_oficial": {
+        "tipo": "TABLE",
+        "modificada_em": "2026-11-03T00:31:32+00:00",
+        "linhas": 24171
+      }
+    },
+    "linhagem_fase2": {
+      "{project}.gold.meta_vs_resultado": [
+        {
+          "run_id": "20261103T002534Z-7e1e21",
+          "processado_em": "2026-11-03T00:30:00.907040+00:00"
+        }
+      ],
+      "{project}.gold.resultado_oficial": [
+        {
+          "run_id": "20261103T002534Z-7e1e21",
+          "processado_em": "2026-11-03T00:29:53.308356+00:00"
         }
       ]
     }

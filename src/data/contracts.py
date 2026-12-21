@@ -58,6 +58,13 @@ RAW_CONTRACTS: dict[str, dict] = {
         "min_linhas": 5_500, "faixas": {"lat": (-34.0, 5.5), "lon": (-74.5, -28.0), "idhm": (0.0, 1.0)},
     },
     "municipio_economia": {"colunas": ["id_municipio", "ano"], "chave": ["id_municipio", "ano"]},
+    "resultado_uf": {
+        "colunas": ["sigla_uf", "rede_canonica", "ano", "taxa_alfabetizacao", "meta_pactuada_pct", "status_meta"],
+        "chave": ["sigla_uf", "rede_canonica", "ano"], "min_linhas": 100,
+        "pct": ["taxa_alfabetizacao", "meta_pactuada_pct"], "nao_nulos": ["sigla_uf", "rede_canonica", "ano"],
+        "dominios": {"rede_canonica": {"municipal", "estadual", "publica"},
+                     "status_meta": {"ATINGIU", "NAO_ATINGIU", "SEM_META", "AGUARDANDO_RESULTADO"}},
+    },
     "eda_proficiencia": {"colunas": ["ano", "rede_canonica", "faixa_proficiencia", "n_alunos", "peso"],
                          "chave": ["ano", "rede_canonica", "faixa_proficiencia"]},
 }

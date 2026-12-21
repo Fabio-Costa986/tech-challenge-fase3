@@ -2,7 +2,7 @@
 
     ingestao -> validar -> build -> eda
                                  -> treino_aluno -> interpretabilidade
-                                 -> treino_municipio
+                                 -> treino_municipio -> validacao_radar (+ resultado oficial 2025 por UF)
                                  -> clusters
                                                       -> notebooks (depende de todos os relatórios)
 
@@ -13,6 +13,10 @@ seguintes rodam de novo.
 
 Cada execução grava um registro em reports/pipeline/ (etapas, status, tempos, assinaturas, status da
 ingestão por tabela, linhagem até os `_run_id` da Fase 2 e os run_ids dos modelos produzidos).
+
+Só UMA execução por vez: reports/pipeline/.trava (criada de forma atômica) guarda o PID e o instante de
+criação do processo dono. Uma segunda execução falha com mensagem clara; uma trava de processo que já morreu
+(queda, kill) é descartada sozinha.
 
 Uso: python -m src pipeline [--plano] [--ate ETAPA] [--desde ETAPA] [--forcar ETAPA ...] [--sem-ingestao]
 """
@@ -35,6 +39,71 @@ log = logging.getLogger(__name__)
 
 class PipelineError(RuntimeError):
     pass
+
+
+class PipelineEmExecucaoError(PipelineError):
+    pass
+
+
+def _processo_vivo(pid: int, criado_em: float | None) -> bool:
+    """O PID existe E é o mesmo processo (o instante de criação confere: o SO reaproveita PIDs)."""
+    import psutil
+    try:
+        proc = psutil.Process(pid)
+        return criado_em is None or abs(proc.create_time() - criado_em) < 1.0
+    except (psutil.NoSuchProcess, psutil.AccessDenied, ValueError):
+        return False
+
+
+class TravaExecucao:
+    """Trava de execução única baseada em arquivo, criada com O_CREAT | O_EXCL (atômica no SO)."""
+
+    def __init__(self, caminho: Path):
+        self.caminho = Path(caminho)
+        self._minha = False
+
+    def _dono(self) -> dict | None:
+        try:
+            return json.loads(self.caminho.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def adquirir(self) -> None:
+        import psutil
+        self.caminho.parent.mkdir(parents=True, exist_ok=True)
+        dados = {"pid": os.getpid(), "criado_em": psutil.Process().create_time(),
+                 "inicio": datetime.now(UTC).isoformat(timespec="seconds")}
+        for _ in range(2):
+            try:
+                fd = os.open(self.caminho, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                dono = self._dono()
+                if dono and _processo_vivo(int(dono.get("pid", -1)), dono.get("criado_em")):
+                    raise PipelineEmExecucaoError(
+                        f"já existe um pipeline em execução (PID {dono['pid']}, desde {dono.get('inicio')}). "
+                        f"Aguarde terminar; se tiver certeza de que não há outro, apague {self.caminho}.") from None
+                log.warning("trava órfã descartada (%s)", dono)
+                self.caminho.unlink(missing_ok=True)
+                continue
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(dados, f)
+            self._minha = True
+            return
+        raise PipelineEmExecucaoError(f"não foi possível obter a trava {self.caminho}")
+
+    def liberar(self) -> None:
+        if self._minha:
+            dono = self._dono()
+            if dono is None or dono.get("pid") == os.getpid():
+                self.caminho.unlink(missing_ok=True)
+            self._minha = False
+
+    def __enter__(self):
+        self.adquirir()
+        return self
+
+    def __exit__(self, *exc):
+        self.liberar()
 
 
 @dataclass(frozen=True)
@@ -296,6 +365,13 @@ def _clusters(ctx: dict) -> dict:
     return {"k": r.get("k_escolhido")}
 
 
+def _validacao_radar(ctx: dict) -> dict:
+    from src.evaluation.radar_2025 import run
+    r = run()
+    return {"erro_delta_medio_pp": round(r["erro_delta"]["medio_pp"], 2),
+            "mudam_de_faixa": r["sensibilidade_ajuste_uf"]["municipios_que_mudam_de_faixa"]}
+
+
 def _notebooks(ctx: dict) -> None:
     import glob
     import subprocess
@@ -311,9 +387,15 @@ def _notebooks(ctx: dict) -> None:
 FUNCOES: dict[str, Callable[[dict], Any]] = {
     "ingestao": _ingestao, "validar": _validar, "build": _build, "eda": _eda, "treino_aluno": _treino_aluno,
     "interpretabilidade": _interpretabilidade, "treino_municipio": _treino_municipio, "clusters": _clusters,
+    "validacao_radar": _validacao_radar,
     "notebooks": _notebooks,
 }
 ENV_LOG = "ALFAB_LOG_ARQUIVO"
+# Tabelas raw que o build lê. Explícitas (e não data/raw/*.parquet): uma tabela nova usada só na
+# validação (ex.: resultado_uf) não pode invalidar o build e, em cascata, o retreino de todos os modelos.
+RAW_BUILD = tuple(f"data/raw/{t}.parquet" for t in (
+    "alunos", "porte_escola", "historico_municipio", "metas_municipio", "censo_escola", "municipio_inep",
+    "municipio_socioeconomico", "municipio_economia"))
 
 
 def executar_etapa_no_processo(nome: str, ctx: dict, saida: Path) -> int:
@@ -371,7 +453,7 @@ def etapas_projeto(isolar: bool = True) -> list[Etapa]:
         Etapa("validar", _fn("validar"), depende=("ingestao",), entradas=("data/raw/*.parquet",),
               codigo=("src/data/contracts.py",), saidas=("reports/pipeline/validacao_raw.json",),
               descricao="contratos da camada raw (esquema, chaves, domínios, vazamento)"),
-        Etapa("build", _fn("build"), depende=("validar",), entradas=("data/raw/*.parquet",),
+        Etapa("build", _fn("build"), depende=("validar",), entradas=RAW_BUILD,
               codigo=("src/data/build.py", "src/data/contracts.py"), config=("data", "municipio"),
               saidas=("data/processed/base_aluno.parquet", "data/processed/base_municipio.parquet"),
               descricao="data/raw -> bases analíticas (aluno comprimido e município)"),
@@ -399,13 +481,21 @@ def etapas_projeto(isolar: bool = True) -> list[Etapa]:
               codigo=("src/modeling/municipal.py", "src/modeling/registry.py", "src/evaluation/metrics.py",
                       *PRE, *VIS),
               config=("project", "municipio"),
-              saidas=("reports/metricas_municipio.json", "reports/risco_municipios_2025.csv"),
+              saidas=("reports/metricas_municipio.json", "reports/risco_municipios_2025.csv",
+                      "reports/municipio_residuos_oof.csv"),
               descricao="taxa t+1, incerteza, risco de não atingir a meta, backtest"),
         Etapa("clusters", _fn("clusters"), depende=("build",), entradas=("data/processed/base_municipio.parquet",),
               codigo=("src/modeling/clustering.py", "src/modeling/municipal.py", *VIS),
               config=("project", "municipio", "clusters"), saidas=("reports/clusters.json",),
               descricao="perfis territoriais"),
-        Etapa("notebooks", _fn("notebooks"), depende=("eda", "interpretabilidade", "treino_municipio", "clusters"),
+        Etapa("validacao_radar", _fn("validacao_radar"), depende=("validar", "treino_municipio"),
+              entradas=("data/raw/resultado_uf.parquet", "reports/risco_municipios_2025.csv",
+                        "reports/municipio_residuos_oof.csv", "reports/metricas_municipio.json"),
+              codigo=("src/evaluation/radar_2025.py", "src/modeling/municipal.py", *VIS),
+              saidas=("reports/validacao_radar_2025.json",),
+              descricao="radar 2025 x resultado oficial 2025 por UF (validação e sensibilidade)"),
+        Etapa("notebooks", _fn("notebooks"),
+              depende=("eda", "interpretabilidade", "treino_municipio", "clusters", "validacao_radar"),
               entradas=("reports/*.json", "reports/*.csv", "reports/eda/*", "images/*.png"),
               codigo=("scripts/gerar_notebooks.py",), saidas=("notebooks/*.ipynb",),
               descricao="gera e executa os notebooks com as saídas atuais"),
@@ -439,6 +529,9 @@ def run(plano: bool = False, ate: str | None = None, desde: str | None = None, f
     dir_pipe = s.path("reports") / "pipeline"
     dir_exec = dir_pipe / "execucoes"
     dir_exec.mkdir(parents=True, exist_ok=True)
+    trava = TravaExecucao(dir_pipe / ".trava")
+    if not plano:  # o plano só lê o estado; não precisa (nem deve) disputar a trava
+        trava.adquirir()
     log_path = dir_exec / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.log"
     handler = logging.FileHandler(log_path, encoding="utf-8")
     os.environ[ENV_LOG] = str(log_path)  # herdado pelos processos das etapas
@@ -470,6 +563,7 @@ def run(plano: bool = False, ate: str | None = None, desde: str | None = None, f
         logging.getLogger().removeHandler(handler)
         handler.close()
         os.environ.pop(ENV_LOG, None)
+        trava.liberar()
 
 
 def _resumo(ex: Execucao) -> None:

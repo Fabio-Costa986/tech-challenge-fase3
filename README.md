@@ -12,7 +12,9 @@ podem não atingir a meta**.
 >   (17%) e fluxo escolar (abandono e distorção idade‑série, 14%). Renda e pobreza pesam só 8%: o Ceará, com
 >   46% de crianças pobres, tem a melhor taxa do país. **Gestão pesa mais que renda.**
 > - Radar 2025: dos 5.448 municípios, **1.481 têm risco crítico** (≥ 75%) de não atingir a meta. O modelo
->   acertou 71% dos status de 2024 no backtest (regra ingênua: 49%).
+>   acertou 71% dos status de 2024 no backtest (regra ingênua: 49%). **Validado com o resultado oficial de 2025
+>   por UF**, o radar acerta a direção, mas subestimou a melhora (+2 p.p. previstos contra +9 observados).
+>   Atualizado com esse dado, a faixa crítica cai para cerca de 760 municípios (§7.2).
 > - 4 perfis territoriais e uma lista de **desvios positivos** (municípios que superam o próprio contexto em
 >   até 38 p.p.) para orientar a troca de boas práticas.
 
@@ -21,7 +23,7 @@ podem não atingir a meta**.
 | Painel | `make app` (Streamlit: visão geral, radar 2025, fatores, perfis, modelos) |
 | Notebooks | [notebooks/](notebooks/) 01 EDA → 05 perfis, executados e com saídas |
 | Arquitetura | [docs/arquitetura.md](docs/arquitetura.md) (C4 nos níveis 1 a 4) · [docs/design-system.md](docs/design-system.md) |
-| Decisões | [docs/adr/](docs/adr/) ADR‑001 a ADR‑010 |
+| Decisões | [docs/adr/](docs/adr/) ADR‑001 a ADR‑011 |
 | Modelo | [docs/model-card.md](docs/model-card.md) · dados: [docs/dados.md](docs/dados.md) |
 | Vídeo | roteiro em [docs/roteiro_video.md](docs/roteiro_video.md) |
 
@@ -89,7 +91,7 @@ BigQuery (Fase 2 + Base dos Dados)
   [docs/design-system.md](docs/design-system.md) e [src/visualization/theme.py](src/visualization/theme.py).
 - **Configuração** em YAML ([config/](config/)): semente, anos, capacidade de intervenção e **catálogo de
   features com disponibilidade temporal** (`t-estrutural`, `t-pre`, `t-1`) e lista de proibidas.
-- **Pipeline orquestrado** (`python -m src pipeline`) com ingestão incremental, contratos, cache e linhagem; **64 testes** (vazamento, contratos, pipeline,
+- **Pipeline orquestrado** (`python -m src pipeline`) com ingestão incremental, contratos, cache e linhagem; **72 testes** (vazamento, contratos, pipeline,
   métricas, compressão); `ruff`; CI no GitHub Actions.
 
 ```bash
@@ -110,10 +112,13 @@ make test && make app
 | `build` | bases analíticas com regras temporais | raw, código ou configuração mudaram |
 | `treino_aluno` → `interpretabilidade` | tuning, CV agrupada, teste, ablação, equidade, registro; SHAP | base, features ou hiperparâmetros mudaram |
 | `treino_municipio`, `clusters`, `eda`, `notebooks` | modelo de metas, perfis, EDA, notebooks executados | idem |
+| `validacao_radar` | radar 2025 contra o resultado oficial de 2025 por UF (ADR‑011) | radar ou resultado oficial mudaram |
 
 Sem mudanças, uma nova execução termina em segundos. Opções: `--plano` (mostra o que rodaria), `--desde ETAPA`,
 `--ate ETAPA`, `--forcar ETAPA`, `--sem-ingestao` (sem GCP) e `--skip-tuning`. Cada execução grava
 `reports/pipeline/ultima_execucao.json`, com o status de cada tabela, os tempos e a linhagem até o `_run_id` da Fase 2.
+Só uma execução por vez: uma segunda falha com mensagem clara (trava em `reports/pipeline/.trava`, descartada
+sozinha se o processo dono morreu).
 
 ## 6. Etapas da modelagem
 
@@ -213,6 +218,23 @@ turma (§11).
 contra 0,515 da regra ingênua ("não atinge se hoje está abaixo da meta"); acurácia 71% contra 49%; o
 intervalo de 80% cobriu 80,0% dos casos.
 
+**Validação com o resultado oficial de 2025** (ADR‑011). O resultado de 2025 só existe por UF e para a rede
+pública. Agregamos as previsões municipais por UF, ponderadas pelos avaliados; a mesma agregação reproduz o
+resultado municipal oficial de 2024 com erro médio de 0,3 p.p. Comparamos a variação 2024 → 2025:
+
+| 25 UFs | Resultado |
+|---|---|
+| Variação média prevista × observada | +2,2 p.p. × **+9,3 p.p.**; 21 UFs subestimadas, erro médio −7,1 p.p. (BA: −18,5) |
+| Metas das UFs | das 16 previstas abaixo da meta, 6 não atingiram e 10 atingiram; nenhuma prevista acima falhou |
+| Radar ajustado pelo erro da UF (sensibilidade) | crítico 1.481 → 760; baixo 1.621 → 2.456; 2.719 municípios mudam de faixa |
+
+![Validação 2025](images/radar_2025_validacao_uf.png)
+
+Com uma única transição anual para aprender, o modelo previu quase persistência, e 2025 trouxe a maior melhora
+da série (Brasil: 59,2% → 66,0%). O radar acerta **onde** está o risco, mas **superestima o quanto**. O
+`risco_municipios_2025.csv` fica como foi previsto (é o que se valida); a versão ajustada está em
+`reports/radar_2025_ajustado_uf.csv` e usa informação de 2025.
+
 ### 7.3 Perfis territoriais (não supervisionado)
 | k | Silhueta ↑ | Calinski‑Harabasz ↑ | Davies‑Bouldin ↓ | Estabilidade (ARI) ↑ |
 |---|---|---|---|---|
@@ -244,10 +266,12 @@ variam pouco entre 4 e 7, então menos perfis tornam a política mais acionável
 
 ## 9. Principais insights para gestão
 - **Risco 2025:** 1.481 municípios críticos, 990 altos, 1.260 moderados e 1.621 baixos. Norte (44% críticos) e
-  Sul (50%) concentram o risco crítico.
+  Sul (50%) concentram o risco crítico. Atualizado pelo resultado de 2025 das UFs, ficam 760 críticos, com o Sul
+  à frente (39%), seguido do Norte (15%); no Nordeste, a forte melhora de 2025 derruba a fração crítica de 35% para 8%.
 - **Alerta RS:** os municípios gaúchos caíram de 72,7% (2023) para 52,5% (2024), ano das enchentes. O modelo
-  projeta persistência. Se a queda for transitória, o RS está superestimado. Recomendamos ler o RS em
-  separado e com apoio de recuperação, não com metas punitivas.
+  projeta persistência. Em 2025 a rede pública gaúcha recuperou 7 p.p. (44,7% → 52,0%), mais do que o modelo
+  previa, mas ainda 17 p.p. abaixo da meta estadual. Recomendamos ler o RS em separado e com apoio de
+  recuperação, não com metas punitivas.
 - **Perfis territoriais** (k = 4, escolhido por estabilidade e silhueta):
 
 | Perfil | Municípios | Taxa mediana | Política sugerida |
@@ -267,7 +291,8 @@ variam pouco entre 4 e 7, então menos perfis tornam a política mais acionável
   **territórios e escolas**, não decide sobre crianças.
 - **Teto baixo e ruído perto do corte:** 50% dos alunos estão a ±30 pontos de 743.
 - **Uma única transição temporal** (2023→2024) para o modelo municipal. Choques como o do RS não são
-  separáveis de tendência.
+  separáveis de tendência, e a melhora generalizada de 2025 não foi antecipada: o radar subestimou a variação
+  em 7 p.p. por UF, em média (ADR‑011). Use o radar como ordenação de prioridade, não como contagem.
 - **Generalização para UFs ausentes no treino** (SP em 2023): AUC 0,55. Capitais com risco subestimado.
 - **Fontes externas com defasagem:** Atlas/PNUD de 2010, Censo de 2022, INEP com o desalinhamento tratado.
 - **Associação ≠ causalidade:** os SHAP orientam hipóteses de política, não estimam efeitos.
@@ -282,7 +307,8 @@ variam pouco entre 4 e 7, então menos perfis tornam a política mais acionável
 5. **Salvaguardas:** sem uso punitivo nem decisão individual; equidade monitorada por região, rede e porte.
 
 ## 12. Evoluções futuras
-- Incorporar o resultado de 2025 (segunda transição temporal) e modelar choques (RS) explicitamente.
+- Re‑treinar com o resultado **municipal** de 2025 assim que estiver na Gold (hoje só há UF): duas transições
+  permitem aprender tendência e choques (RS) explicitamente.
 - Dados de escola e turma (frequência, rotatividade docente, avaliações formativas) para ultrapassar o teto
   municipal. Chave de escola estável via acordo com o INEP.
 - Modelo hierárquico (aluno ⊂ escola ⊂ município) e limiar por UF para equilibrar o recall entre regiões.
@@ -303,7 +329,7 @@ src/evaluation     métricas (ECE, bootstrap por cluster, limiar), interpretabil
 src/visualization  tema (design system), gráficos, EDA
 reports/ images/   métricas, tabelas e figuras geradas
 app/               painel Streamlit
-tests/             64 testes (vazamento, contratos, pipeline sklearn, orquestração, métricas, build)
+tests/             72 testes (vazamento, contratos, pipeline sklearn, orquestração, métricas, build)
 ```
 
 ## 14. Fluxo de Git

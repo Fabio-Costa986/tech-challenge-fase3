@@ -39,6 +39,11 @@
     "colunas": 10,
     "nulos_%": 18.13
   },
+  "resultado_uf": {
+    "linhas": 172,
+    "colunas": 7,
+    "nulos_%": 20.02
+  },
   "eda_proficiencia": {
     "linhas": 129,
     "colunas": 5,

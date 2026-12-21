@@ -10,6 +10,7 @@ statsmodels==0.14.4
 pyarrow==19.0.1
 pyyaml==6.0.2
 joblib==1.4.2
+psutil==7.2.2  # trava do pipeline: confere se o dono do lock ainda está vivo
 matplotlib==3.10.1
 seaborn==0.13.2
 plotly==6.0.1
