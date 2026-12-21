@@ -146,7 +146,8 @@ def run() -> dict:
 
     # E5 ------------------------------------------------------------------ persistência t-1 -> t
     # (a) o id_escola NÃO é estável entre edições: verificação que derrubou o "histórico da escola"
-    ids = pd.read_parquet(s.path("raw") / "alunos.parquet", columns=["ano", "id_escola", "id_municipio"])
+    # a base comprimida tem exatamente as mesmas escolas do microdado (mesmos alunos, mesmas redes)
+    ids = base[["ano", "id_escola", "id_municipio"]].astype({"id_escola": str, "id_municipio": str})
     ids = ids.drop_duplicates(["ano", "id_escola"]).pivot(index="id_escola", columns="ano", values="id_municipio")
     ids = ids.dropna()
     res["E5_ids_escola_em_2023_e_2024"] = len(ids)
@@ -213,11 +214,17 @@ def run() -> dict:
                                                                 / d24["n_alunos"].sum()), 2)
 
     # E8 ------------------------------------------------------------------ caderno
-    micro = pd.read_parquet(s.path("raw") / "alunos.parquet", columns=["ano", "caderno", "peso_aluno", "alfabetizado"])
-    micro = micro[micro["ano"] == 2024]
-    micro[y] = (~micro["alfabetizado"].astype(bool)).astype(int)
-    cad = micro.groupby("caderno", observed=True).apply(
-        lambda g: pd.Series({"n": len(g), "taxa": 100 * _wmean(g[y], g[w])}), include_groups=False)
+    # em lotes (o caderno só existe no microdado): soma de pesos por caderno = média ponderada exata
+    import pyarrow.parquet as pq
+    partes = []
+    for batch in pq.ParquetFile(s.path("raw") / "alunos.parquet").iter_batches(
+            batch_size=500_000, columns=["ano", "caderno", "peso_aluno", "alfabetizado"]):
+        m = batch.to_pandas()
+        m = m[m["ano"] == 2024]
+        m = m.assign(n=1, wy=m["peso_aluno"] * (~m["alfabetizado"].astype(bool)).astype(int))
+        partes.append(m.groupby("caderno", observed=True)[["n", "peso_aluno", "wy"]].sum())
+    cad = pd.concat(partes).groupby(level=0).sum()
+    cad = pd.DataFrame({"n": cad["n"].astype(float), "taxa": 100 * cad["wy"] / cad["peso_aluno"]})
     cad = cad[cad["n"] > 1000]
     res["E8_caderno_amplitude_pp"] = round(float(cad["taxa"].max() - cad["taxa"].min()), 2)
     cad.to_csv(out_dir / "e8_taxa_por_caderno.csv")

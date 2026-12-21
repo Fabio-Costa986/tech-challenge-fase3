@@ -63,6 +63,7 @@ def classificacao(y: np.ndarray, p: np.ndarray, w: np.ndarray, limiar: float) ->
     prevalencia = float(np.average(y, weights=w))
     flagged = float(np.average(yhat, weights=w))
     prec = precision_score(y, yhat, sample_weight=w, zero_division=0)
+    mc = matriz_confusao(y, p, w, limiar)
     return {
         "roc_auc": roc_auc_score(y, p, sample_weight=w),
         "pr_auc": average_precision_score(y, p, sample_weight=w),
@@ -75,9 +76,60 @@ def classificacao(y: np.ndarray, p: np.ndarray, w: np.ndarray, limiar: float) ->
         "precisao": prec,
         "recall": recall_score(y, yhat, sample_weight=w, zero_division=0),
         "f1": f1_score(y, yhat, sample_weight=w, zero_division=0),
+        "especificidade": mc["especificidade"],
+        "acuracia": mc["acuracia"],
         "acuracia_balanceada": balanced_accuracy_score(y, yhat, sample_weight=w),
         "lift": prec / prevalencia if prevalencia else np.nan,
     }
+
+
+def matriz_confusao(y: np.ndarray, p: np.ndarray, w: np.ndarray, limiar: float) -> dict[str, float]:
+    """Matriz de confusão PONDERADA (alunos estimados pelo peso amostral) no limiar dado.
+
+    Positivo = não alfabetizado; "previsto positivo" = sinalizado para intervenção (p >= limiar).
+    No grão comprimido cada linha representa vários alunos: contar linhas distorceria a matriz."""
+    y = np.asarray(y).astype(bool)
+    yhat = np.asarray(p) >= limiar
+    w = np.asarray(w, dtype=float)
+    vp, fp = float(w[y & yhat].sum()), float(w[~y & yhat].sum())
+    fn, vn = float(w[y & ~yhat].sum()), float(w[~y & ~yhat].sum())
+    tot = vp + fp + fn + vn
+
+    def razao(a: float, b: float) -> float:
+        return a / b if b else float("nan")
+
+    return {
+        "limiar": float(limiar), "vp": vp, "fp": fp, "fn": fn, "vn": vn, "total": tot,
+        "recall": razao(vp, vp + fn), "especificidade": razao(vn, vn + fp),
+        "precisao": razao(vp, vp + fp), "valor_preditivo_negativo": razao(vn, vn + fn),
+        "acuracia": razao(vp + vn, tot), "taxa_falso_positivo": razao(fp, fp + vn),
+        "taxa_falso_negativo": razao(fn, fn + vp),
+    }
+
+
+def tabela_limiares(y: np.ndarray, p: np.ndarray, w: np.ndarray, capacidades,
+                    p_ref: np.ndarray | None = None, w_ref: np.ndarray | None = None) -> pd.DataFrame:
+    """Compromisso precisão x recall por capacidade de intervenção (fração de alunos sinalizados).
+
+    Sem vazamento: o limiar de cada capacidade é calculado em (p_ref, w_ref), as predições OOF do
+    TREINO, e só então aplicado ao teste (y, p, w). Sem referência, usa o próprio conjunto
+    (descritivo, não serve para escolher o limiar)."""
+    p_ref = p if p_ref is None else p_ref
+    w_ref = w if w_ref is None else w_ref
+    prevalencia = float(np.average(y, weights=w))
+    linhas = []
+    for cap in capacidades:
+        limiar = limiar_capacidade(np.asarray(p_ref), np.asarray(w_ref), cap)
+        mc = matriz_confusao(y, p, w, limiar)
+        f1 = 2 * mc["precisao"] * mc["recall"] / (mc["precisao"] + mc["recall"]) if mc["vp"] else 0.0
+        linhas.append({
+            "capacidade": cap, "limiar": limiar, "fracao_sinalizada": (mc["vp"] + mc["fp"]) / mc["total"],
+            "precisao": mc["precisao"], "recall": mc["recall"], "especificidade": mc["especificidade"],
+            "f1": f1, "acuracia": mc["acuracia"],
+            "lift": mc["precisao"] / prevalencia if prevalencia else float("nan"),
+            "vp": mc["vp"], "fp": mc["fp"], "fn": mc["fn"], "vn": mc["vn"],
+        })
+    return pd.DataFrame(linhas)
 
 
 def bootstrap_cluster(y: np.ndarray, p: np.ndarray, w: np.ndarray, groups: np.ndarray, reps: int,

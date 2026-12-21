@@ -150,6 +150,19 @@ def _arquivo_integro(entry: dict, path: Path) -> bool:
     return path.exists() and entry.get("file_sha256") == sha256_arquivo(path)
 
 
+def _hash_atual(entry: dict, path: Path, integro: bool) -> str | None:
+    """Hash de conteúdo do arquivo local. O do manifesto só vale se o arquivo estiver íntegro: se ele foi
+    corrompido ou editado, comparar com o manifesto descartaria o download novo e manteria o arquivo ruim."""
+    if integro and entry.get("content_sha256"):
+        return entry["content_sha256"]
+    if not path.exists():
+        return None
+    try:
+        return hash_conteudo(path)
+    except Exception:  # arquivo ilegível: trata como ausente
+        return None
+
+
 def run(only: list[str] | None = None, dry_run: bool = False, force: bool = False) -> dict[str, str]:
     """Executa a ingestão. Devolve {extração: status}, com status em
     {'inalterada', 'conteudo_igual', 'atualizada', 'dry-run'}.
@@ -188,8 +201,8 @@ def run(only: list[str] | None = None, dry_run: bool = False, force: bool = Fals
         path = out_dir / f"{ex.name}.parquet"
         entry = manifest.get(ex.name, {})
         fontes = impressao_digital(client, tabelas)
-        if (not force and entry.get("query_sha256") == query_sha and entry.get("fontes") == fontes
-                and _arquivo_integro(entry, path)):
+        integro = _arquivo_integro(entry, path)
+        if not force and entry.get("query_sha256") == query_sha and entry.get("fontes") == fontes and integro:
             log.info("%-26s inalterada na origem: extração pulada", ex.name)
             status[ex.name] = "inalterada"
             continue
@@ -202,8 +215,8 @@ def run(only: list[str] | None = None, dry_run: bool = False, force: bool = Fals
         df.to_parquet(tmp, index=False, compression="zstd")
         del df
         novo = hash_conteudo(tmp)
-        atual = entry.get("content_sha256") or (hash_conteudo(path) if path.exists() else None)
-        if path.exists() and novo == atual:
+        atual = _hash_atual(entry, path, integro)
+        if atual is not None and novo == atual:
             tmp.unlink()
             status[ex.name] = "conteudo_igual"
         else:

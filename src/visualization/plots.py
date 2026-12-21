@@ -101,6 +101,41 @@ def curvas_roc_pr(resultados: dict[str, dict], titulo: str):
     return fig, axes
 
 
+def matriz_confusao(matrizes: dict[str, dict], titulo: str, subtitulo: str | None = None):
+    """Uma matriz 2x2 por modelo. Cor = fração do total (rampa sequencial de um só tom); o texto traz
+    a fração e os alunos estimados, então a leitura não depende da cor."""
+    n = len(matrizes)
+    fig, axes = plt.subplots(1, n, figsize=(T.FIG_WIDTH["half"] * n, 3.9), squeeze=False)
+    rot_real = ["não alfabetizado", "alfabetizado"]
+    rot_prev = ["sinalizado", "não sinalizado"]
+    for ax, (nome, m) in zip(axes[0], matrizes.items(), strict=True):
+        tot = m["total"]
+        cel = np.array([[m["vp"], m["fn"]], [m["fp"], m["vn"]]])
+        frac = cel / tot
+        ax.imshow(frac, cmap=T.CMAP_SEQ, vmin=0, vmax=max(frac.max(), 0.5))
+        nomes = [["VP", "FN"], ["FP", "VN"]]
+        for i in range(2):
+            for j in range(2):
+                escuro = frac[i, j] > 0.6 * max(frac.max(), 0.5)
+                ax.text(j, i, f"{nomes[i][j]}  {100 * frac[i, j]:.1f}%\n{cel[i, j] / 1000:,.1f} mil".replace(",", "."),
+                        ha="center", va="center", fontsize=T.FONT_SIZE["label"],
+                        color="#ffffff" if escuro else T.TEXT_PRIMARY)
+        ax.set_xticks([0, 1], rot_prev)
+        ax.set_yticks([0, 1], rot_real)
+        ax.set_xlabel("previsto pelo modelo")
+        ax.set_ylabel("real")
+        ax.grid(False)
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+        ax.set_title(f"{nome} · recall {m['recall']:.2f} · especificidade {m['especificidade']:.2f}",
+                     loc="left", fontsize=T.FONT_SIZE["label"], color=T.TEXT_PRIMARY)
+    fig.suptitle(titulo, x=0.01, ha="left", fontsize=T.FONT_SIZE["title"], fontweight="semibold")
+    if subtitulo:
+        fig.text(0.01, 0.90, subtitulo, fontsize=T.FONT_SIZE["subtitle"], color=T.TEXT_SECONDARY)
+    fig.tight_layout(rect=(0, 0, 1, 0.88))
+    return fig, axes
+
+
 def dispersao_territorial(df: pd.DataFrame, cor_col: str, titulo: str, subtitulo: str | None = None,
                           paleta: dict | None = None, cmap=None, cbar_label: str = "", s: float = 6):
     """'Mapa' por centróides (lon/lat) sem shapefile: cada ponto é um município."""

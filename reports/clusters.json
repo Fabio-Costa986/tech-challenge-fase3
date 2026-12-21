@@ -5,6 +5,7 @@
       "k": 4,
       "silhueta": 0.2523,
       "calinski_harabasz": 1609.9633,
+      "davies_bouldin": 1.4058,
       "estabilidade_ari": 0.8915,
       "inercia": 161452.1057
     },
@@ -12,6 +13,7 @@
       "k": 5,
       "silhueta": 0.2686,
       "calinski_harabasz": 1517.3417,
+      "davies_bouldin": 1.4095,
       "estabilidade_ari": 0.9582,
       "inercia": 144057.3416
     },
@@ -19,6 +21,7 @@
       "k": 6,
       "silhueta": 0.2733,
       "calinski_harabasz": 1406.453,
+      "davies_bouldin": 1.5069,
       "estabilidade_ari": 0.8659,
       "inercia": 132924.2071
     },
@@ -26,6 +29,7 @@
       "k": 7,
       "silhueta": 0.2804,
       "calinski_harabasz": 1327.1356,
+      "davies_bouldin": 1.3692,
       "estabilidade_ari": 0.8716,
       "inercia": 123683.4335
     },
@@ -33,6 +37,7 @@
       "k": 8,
       "silhueta": 0.2249,
       "calinski_harabasz": 1241.5244,
+      "davies_bouldin": 1.442,
       "estabilidade_ari": 0.6838,
       "inercia": 117300.0163
     }

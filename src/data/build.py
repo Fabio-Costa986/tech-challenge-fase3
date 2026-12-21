@@ -205,14 +205,41 @@ def comprimir_alunos(alunos: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+COLUNAS_COMPRESSAO = ["ano", "id_escola", "id_municipio", "sigla_uf", "rede_canonica", "peso_aluno", "alfabetizado"]
+
+
+def comprimir_alunos_arquivo(path, batch_size: int = 500_000) -> pd.DataFrame:
+    """comprimir_alunos lendo o Parquet em lotes: mesmo resultado, memória constante.
+
+    A compressão é uma soma por (ano, escola, rede, desfecho), então pode ser feita por lote e
+    re-agregada sem perda. Só as 7 colunas necessárias são lidas (id_aluno, em texto, fica no disco)."""
+    import pyarrow.parquet as pq
+
+    parciais = []
+    for batch in pq.ParquetFile(path).iter_batches(batch_size=batch_size, columns=COLUNAS_COMPRESSAO):
+        a = batch.to_pandas()
+        a = a.assign(nao_alfabetizado=(~a["alfabetizado"].astype(bool)).astype("int8")).drop(columns="alfabetizado")
+        parciais.append(a.groupby(["ano", "id_escola", "rede_canonica", "nao_alfabetizado", "id_municipio",
+                                   "sigla_uf"], observed=True, sort=False)
+                        .agg(peso_aluno=("peso_aluno", "sum"), n_alunos=("peso_aluno", "size")).reset_index())
+    p = pd.concat(parciais, ignore_index=True)
+    amb = p.groupby(["ano", "id_escola"], observed=True)["id_municipio"].nunique()
+    if (amb > 1).any():
+        raise ValueError(f"{int((amb > 1).sum())} escolas em mais de um município")
+    out = p.groupby(["ano", "id_escola", "rede_canonica", "nao_alfabetizado"], observed=True, sort=False).agg(
+        id_municipio=("id_municipio", "first"), sigla_uf=("sigla_uf", "first"),
+        peso_aluno=("peso_aluno", "sum"), n_alunos=("n_alunos", "sum")).reset_index()
+    out["ano"] = out["ano"].astype("int64")
+    out["n_alunos"] = out["n_alunos"].astype("int64")
+    return out
+
+
 def build_base_aluno() -> pd.DataFrame:
     s = settings()
-    alunos = load("alunos")
     porte = load("porte_escola")
-    base = comprimir_alunos(alunos)
+    base = comprimir_alunos_arquivo(s.path("raw") / "alunos.parquet")
     log.info("compressão sem perda: %d alunos -> %d linhas (escola x ano x rede x desfecho)",
-             len(alunos), len(base))
-    del alunos
+             int(base["n_alunos"].sum()), len(base))
     base = base.merge(porte, on=["ano", "id_escola", "rede_canonica"], how="left", validate="many_to_one")
 
     # Sem histórico da ESCOLA: o id_escola é re-sorteado a cada edição do INEP (ADR-005).

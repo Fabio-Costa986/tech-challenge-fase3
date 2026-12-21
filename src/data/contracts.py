@@ -3,6 +3,7 @@ mesmo princípio dos portões bloqueantes da Fase 2."""
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 
@@ -62,21 +63,10 @@ RAW_CONTRACTS: dict[str, dict] = {
 }
 
 
-def validate_raw(nome: str, df: pd.DataFrame) -> dict:
-    """Valida uma extração contra RAW_CONTRACTS[nome]. Lança ContractError na primeira violação e
-    devolve um resumo quando passa."""
-    c = RAW_CONTRACTS[nome]
-    faltam = set(c["colunas"]) - set(df.columns)
-    _require(not faltam, f"{nome}: colunas ausentes {sorted(faltam)}")
-    _require(len(df) >= c.get("min_linhas", 1), f"{nome}: {len(df)} linhas, mínimo {c.get('min_linhas', 1)}")
-    for col in c.get("proibidas", []):
-        _require(col not in df.columns, f"{nome}: coluna proibida '{col}'")
-    for pref in c.get("proibidas_prefixo", []):
-        _require(not any(x.startswith(pref) for x in df.columns), f"{nome}: coluna proibida '{pref}*'")
+def _checar_lote(nome: str, c: dict, df: pd.DataFrame) -> None:
+    """Verificações que valem linha a linha: podem ser feitas em qualquer lote do arquivo."""
     chave = c["chave"]
     _require(not df[chave].isna().any().any(), f"{nome}: chave {chave} com nulos")
-    dup = int(df.duplicated(chave).sum())
-    _require(dup == 0, f"{nome}: {dup} linhas com chave {chave} duplicada")
     if "id_municipio" in df:
         _require(bool(df["id_municipio"].astype(str).str.fullmatch(_ID_IBGE).all()),
                  f"{nome}: id_municipio fora do padrão IBGE (7 dígitos)")
@@ -91,8 +81,69 @@ def validate_raw(nome: str, df: pd.DataFrame) -> dict:
     for col, (lo, hi) in c.get("faixas", {}).items():
         v = df[col].dropna()
         _require(bool(v.between(lo, hi).all()), f"{nome}: '{col}' fora de [{lo}, {hi}]")
+
+
+def _checar_esquema(nome: str, c: dict, colunas: list[str]) -> None:
+    faltam = set(c["colunas"]) - set(colunas)
+    _require(not faltam, f"{nome}: colunas ausentes {sorted(faltam)}")
+    for col in c.get("proibidas", []):
+        _require(col not in colunas, f"{nome}: coluna proibida '{col}'")
+    for pref in c.get("proibidas_prefixo", []):
+        _require(not any(x.startswith(pref) for x in colunas), f"{nome}: coluna proibida '{pref}*'")
+
+
+def _checar_global(nome: str, c: dict, linhas: int, hashes_chave: np.ndarray) -> None:
+    _require(linhas >= c.get("min_linhas", 1), f"{nome}: {linhas} linhas, mínimo {c.get('min_linhas', 1)}")
+    dup = int(len(hashes_chave) - len(np.unique(hashes_chave)))
+    _require(dup == 0, f"{nome}: {dup} linhas com chave {c['chave']} duplicada")
+
+
+def _hash_chave(df: pd.DataFrame, chave: list[str]) -> np.ndarray:
+    # 64 bits por linha. Colisão em 3,35 mi de chaves: probabilidade ~3e-7, e o erro seria um falso
+    # "duplicado" (o pipeline para e avisa), nunca um duplicado real que passa despercebido.
+    return pd.util.hash_pandas_object(df[chave], index=False).to_numpy()
+
+
+def validate_raw(nome: str, df: pd.DataFrame) -> dict:
+    """Valida uma extração já em memória contra RAW_CONTRACTS[nome]. Lança ContractError na primeira
+    violação e devolve um resumo quando passa."""
+    c = RAW_CONTRACTS[nome]
+    _checar_esquema(nome, c, list(df.columns))
+    _checar_lote(nome, c, df)
+    _checar_global(nome, c, len(df), _hash_chave(df, c["chave"]))
     return {"linhas": len(df), "colunas": len(df.columns),
             "nulos_%": round(float(100 * df.isna().to_numpy().mean()), 2)}
+
+
+def validate_raw_arquivo(nome: str, path, batch_size: int = 250_000) -> dict:
+    """Mesma validação de validate_raw, lendo o Parquet em lotes: memória constante.
+
+    alunos.parquet tem 3,35 mi de linhas com id_aluno em texto; carregado inteiro, não cabe quando a
+    máquina tem ~1 GB livre. Aqui só as colunas usadas pelo contrato são lidas, lote a lote, e a
+    unicidade da chave é verificada sobre um hash de 64 bits (27 MB para 3,35 mi de linhas)."""
+    import pyarrow.parquet as pq
+
+    c = RAW_CONTRACTS[nome]
+    arq = pq.ParquetFile(path)
+    colunas = arq.schema_arrow.names
+    _checar_esquema(nome, c, colunas)
+    usadas = sorted(set(c["chave"]) | set(c.get("nao_nulos", [])) | set(c.get("dominios", {}))
+                    | set(c.get("positivos", [])) | set(c.get("pct", [])) | set(c.get("faixas", {}))
+                    | ({"id_municipio"} & set(colunas)))
+    usadas = [u for u in usadas if u in colunas]
+    linhas, nulos, hashes = 0, 0, []
+    for batch in arq.iter_batches(batch_size=batch_size, columns=usadas):
+        df = batch.to_pandas()
+        _checar_lote(nome, c, df)
+        hashes.append(_hash_chave(df, c["chave"]))
+        linhas += len(df)
+    _checar_global(nome, c, linhas, np.concatenate(hashes) if hashes else np.array([], dtype="uint64"))
+    for i in range(arq.metadata.num_row_groups):
+        rg = arq.metadata.row_group(i)
+        nulos += sum(rg.column(j).statistics.null_count for j in range(rg.num_columns)
+                     if rg.column(j).statistics is not None)
+    return {"linhas": linhas, "colunas": len(colunas),
+            "nulos_%": round(100 * nulos / max(linhas * len(colunas), 1), 2)}
 
 
 def validate_base_aluno(df: pd.DataFrame) -> None:

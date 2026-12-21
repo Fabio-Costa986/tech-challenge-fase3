@@ -23,15 +23,16 @@ capacidade de atendimento, não de um corte em 0,5.
 - O artefato publicado é `CalibratedPipeline` (pré-processamento + LightGBM + calibrador).
 - A logística continua registrada (`models/aluno_logreg`) como modelo de referência para auditoria.
 
-## Resultado (execução de 2026-12-19) e decisão final
+## Resultado (execução de 2026-12-21, run `aluno-20261221T092725Z`) e decisão final
 | Teste (989 municípios nunca vistos) | Logística | LightGBM |
 |---|---|---|
-| ROC-AUC (IC 95% por cluster) | 0,661 (0,645–0,679) | 0,660 (0,643–0,677) |
-| Log loss / Brier | 0,6340 / 0,2226 | 0,6339 / 0,2226 |
-| ECE | 0,019 | 0,016 |
-| Precisão / lift no limiar de capacidade | 0,567 / 1,39 | 0,576 / 1,42 |
+| ROC-AUC (IC 95% por cluster) | 0,661 (0,643–0,678) | 0,661 (0,643–0,678) |
+| Log loss / Brier | 0,6340 / 0,2226 | 0,6333 / 0,2224 |
+| ECE | 0,019 | 0,017 |
+| Precisão / lift no limiar de capacidade | 0,567 / 1,39 | 0,571 / 1,40 |
 
-A diferença pareada de AUC (LightGBM − logística) é −0,001, IC 95% [−0,006; +0,002]: **empate estatístico**.
+A diferença pareada de AUC (LightGBM − logística) é −0,0002, IC 95% [−0,004; +0,003]: **empate estatístico**
+(na execução de 2026-12-19, com outros hiperparâmetros do Optuna, foi −0,001 [−0,006; +0,002]).
 O "campeão esperado" não venceu. Isso é informação: o sinal disponível é de nível municipal e quase aditivo
 em log-odds; não há interação forte a capturar com as variáveis atuais.
 

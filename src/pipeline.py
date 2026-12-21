@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -115,6 +116,9 @@ def descendentes(etapas: list[Etapa], nome: str) -> set[str]:
     return out
 
 
+TEXTO = {".py", ".sql", ".yaml", ".yml", ".toml", ".md", ".json", ".csv", ".txt", ".ipynb"}
+
+
 class _Hashes:
     """SHA-256 de arquivos com memo por (mtime, tamanho): re-hash só do que mudou no disco."""
 
@@ -128,9 +132,14 @@ class _Hashes:
         if m and m[0] == st.st_mtime_ns and m[1] == st.st_size:
             return m[2]
         h = hashlib.sha256()
-        with open(p, "rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 20), b""):
-                h.update(chunk)
+        if p.suffix.lower() in TEXTO:
+            # Fim de linha normalizado: o mesmo código tem a mesma assinatura em Windows (CRLF) e Linux (LF),
+            # e um checkout que só troca o fim de linha não invalida o cache.
+            h.update(p.read_bytes().replace(b"\r\n", b"\n"))
+        else:
+            with open(p, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
         self.memo[chave] = [st.st_mtime_ns, st.st_size, h.hexdigest()]
         return h.hexdigest()
 
@@ -180,11 +189,14 @@ def executar(etapas: list[Etapa], raiz: Path, estado_path: Path, config: dict, c
     ex = Execucao(id=datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ"),
                   inicio=datetime.now(UTC).isoformat(timespec="seconds"))
     rodou: set[str] = set()   # etapas executadas (ou que executariam, no plano) nesta execução
-    falhou = False
+    interrompidas: set[str] = set()  # falharam ou foram bloqueadas: suas dependentes não rodam
 
     for e in ordem:
-        if falhou:
-            ex.resultados.append(Resultado(e.nome, "bloqueada"))
+        causa = interrompidas & set(e.depende)
+        if causa:
+            log.warning("[%s] bloqueada: depende de %s, que não concluiu", e.nome, sorted(causa))
+            ex.resultados.append(Resultado(e.nome, "bloqueada", detalhe=f"depende de {sorted(causa)}"))
+            interrompidas.add(e.nome)
             continue
         if e.nome in pular:
             log.info("[%s] pulada por opção", e.nome)
@@ -213,7 +225,7 @@ def executar(etapas: list[Etapa], raiz: Path, estado_path: Path, config: dict, c
         except Exception as err:  # registra e bloqueia as seguintes; o erro original sobe no final
             log.exception("[%s] FALHOU", e.nome)
             ex.resultados.append(Resultado(e.nome, "falhou", time.time() - t0, sig, f"{type(err).__name__}: {err}"))
-            falhou = True
+            interrompidas.add(e.nome)
             continue
         # A assinatura gravada é a das ENTRADAS consumidas (calculada antes de rodar).
         estado[e.nome] = {"assinatura": sig, "concluida_em": datetime.now(UTC).isoformat(timespec="seconds")}
@@ -236,16 +248,15 @@ def _ingestao(ctx: dict) -> dict:
 
 
 def _validar(ctx: dict) -> dict:
-    import pandas as pd
 
     from src.config import settings
-    from src.data.contracts import RAW_CONTRACTS, validate_raw
+    from src.data.contracts import RAW_CONTRACTS, validate_raw_arquivo
     from src.modeling.registry import write_json
 
     s = settings()
     resumo = {}
     for nome in RAW_CONTRACTS:
-        resumo[nome] = validate_raw(nome, pd.read_parquet(s.path("raw") / f"{nome}.parquet"))
+        resumo[nome] = validate_raw_arquivo(nome, s.path("raw") / f"{nome}.parquet")
         log.info("  contrato raw OK: %-26s %s", nome, resumo[nome])
     write_json(resumo, s.path("reports") / "pipeline" / "validacao_raw.json")
     return resumo
@@ -297,52 +308,104 @@ def _notebooks(ctx: dict) -> None:
                     *sorted(glob.glob(str(ROOT / "notebooks" / "*.ipynb")))], check=True, cwd=ROOT)
 
 
+FUNCOES: dict[str, Callable[[dict], Any]] = {
+    "ingestao": _ingestao, "validar": _validar, "build": _build, "eda": _eda, "treino_aluno": _treino_aluno,
+    "interpretabilidade": _interpretabilidade, "treino_municipio": _treino_municipio, "clusters": _clusters,
+    "notebooks": _notebooks,
+}
+ENV_LOG = "ALFAB_LOG_ARQUIVO"
+
+
+def executar_etapa_no_processo(nome: str, ctx: dict, saida: Path) -> int:
+    """Ponto de entrada do processo filho (`python -m src etapa`): roda a etapa e grava o detalhe ou o erro."""
+    from src.modeling.registry import write_json
+    try:
+        detalhe = FUNCOES[nome](ctx)
+    except Exception as err:
+        log.exception("[%s] erro no processo isolado", nome)
+        write_json({"erro": f"{type(err).__name__}: {err}"}, saida)
+        return 1
+    write_json({"detalhe": detalhe}, saida)
+    return 0
+
+
+def isolada(nome: str) -> Callable[[dict], Any]:
+    """Envolve uma etapa para rodar em um processo Python próprio.
+
+    Por quê: no mesmo processo, a memória das etapas anteriores (3,35 milhões de alunos na ingestão,
+    validação e build) não volta ao sistema operacional, e o treino esgotava 8 GB de RAM. Em processo
+    próprio, cada etapa começa com a máquina livre, e uma falha grave (falta de memória, segfault de
+    biblioteca nativa) derruba só a etapa, não o orquestrador."""
+    def rodar(ctx: dict) -> Any:
+        import subprocess
+        import sys
+        import tempfile
+
+        from src.config import ROOT
+        with tempfile.TemporaryDirectory() as tmp:
+            saida = Path(tmp) / "resultado.json"
+            cmd = [sys.executable, "-m", "src", "etapa", nome, "--ctx", json.dumps(ctx), "--saida", str(saida)]
+            proc = subprocess.run(cmd, cwd=ROOT, env=os.environ.copy())
+            res = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
+        if proc.returncode != 0:
+            raise PipelineError(res.get("erro") or f"processo da etapa terminou com código {proc.returncode} "
+                                "(possível falta de memória; veja o log da execução)")
+        return res.get("detalhe")
+    rodar.__name__ = f"isolada_{nome}"
+    return rodar
+
+
 VIS = ("src/visualization/plots.py", "src/visualization/theme.py")
 PRE = ("src/preprocessing/*.py", "config/features.yaml")
 
 
-def etapas_projeto() -> list[Etapa]:
+def etapas_projeto(isolar: bool = True) -> list[Etapa]:
+    """Etapas do projeto. isolar=True (padrão): cada uma em processo próprio."""
+    def _fn(nome: str) -> Callable[[dict], Any]:
+        return isolada(nome) if isolar else FUNCOES[nome]
+
     return [
-        Etapa("ingestao", _ingestao, sempre=True, codigo=("src/data/extract.py", "src/data/sql/*.sql"),
+        Etapa("ingestao", _fn("ingestao"), sempre=True, codigo=("src/data/extract.py", "src/data/sql/*.sql"),
               saidas=("data/raw/_manifest.json",),
               descricao="BigQuery -> data/raw (incremental por impressão digital da origem)"),
-        Etapa("validar", _validar, depende=("ingestao",), entradas=("data/raw/*.parquet",),
+        Etapa("validar", _fn("validar"), depende=("ingestao",), entradas=("data/raw/*.parquet",),
               codigo=("src/data/contracts.py",), saidas=("reports/pipeline/validacao_raw.json",),
               descricao="contratos da camada raw (esquema, chaves, domínios, vazamento)"),
-        Etapa("build", _build, depende=("validar",), entradas=("data/raw/*.parquet",),
+        Etapa("build", _fn("build"), depende=("validar",), entradas=("data/raw/*.parquet",),
               codigo=("src/data/build.py", "src/data/contracts.py"), config=("data", "municipio"),
               saidas=("data/processed/base_aluno.parquet", "data/processed/base_municipio.parquet"),
               descricao="data/raw -> bases analíticas (aluno comprimido e município)"),
-        Etapa("eda", _eda, depende=("build",),
+        Etapa("eda", _fn("eda"), depende=("build",),
               entradas=("data/processed/*.parquet", "data/raw/alunos.parquet", "data/raw/eda_proficiencia.parquet",
                         "data/raw/historico_municipio.parquet"),
               codigo=("src/visualization/eda.py", *VIS, *PRE), config=("aluno",),
               saidas=("reports/eda/eda_resumo.json",), descricao="análise exploratória"),
-        Etapa("treino_aluno", _treino_aluno, depende=("build",),
+        Etapa("treino_aluno", _fn("treino_aluno"), depende=("build",),
               entradas=("data/processed/base_aluno.parquet",),
               codigo=("src/modeling/train_aluno.py", "src/modeling/splits.py", "src/modeling/tuning.py",
                       "src/modeling/calibration.py", "src/modeling/registry.py", "src/evaluation/metrics.py",
                       *PRE, *VIS),
               config=("project", "aluno"), params=("trials", "skip_tuning"),
-              saidas=("reports/metricas_aluno.json", "models/aluno/LATEST"),
+              saidas=("reports/metricas_aluno.json", "reports/aluno_matriz_confusao.json",
+                      "reports/aluno_limiares.csv", "models/aluno/LATEST"),
               descricao="modelo de aluno: tuning, CV agrupada, teste, ablação, equidade, registro"),
-        Etapa("interpretabilidade", _interpretabilidade, depende=("treino_aluno",),
+        Etapa("interpretabilidade", _fn("interpretabilidade"), depende=("treino_aluno",),
               entradas=("models/aluno/LATEST", "data/processed/base_aluno.parquet",
                         "reports/split_municipios_teste.json"),
               codigo=("src/evaluation/interpretability.py", *PRE, *VIS), config=("aluno",),
               saidas=("reports/interpretabilidade.json",), descricao="SHAP, permutação e ganho"),
-        Etapa("treino_municipio", _treino_municipio, depende=("build",),
+        Etapa("treino_municipio", _fn("treino_municipio"), depende=("build",),
               entradas=("data/processed/base_municipio.parquet",),
               codigo=("src/modeling/municipal.py", "src/modeling/registry.py", "src/evaluation/metrics.py",
                       *PRE, *VIS),
               config=("project", "municipio"),
               saidas=("reports/metricas_municipio.json", "reports/risco_municipios_2025.csv"),
               descricao="taxa t+1, incerteza, risco de não atingir a meta, backtest"),
-        Etapa("clusters", _clusters, depende=("build",), entradas=("data/processed/base_municipio.parquet",),
+        Etapa("clusters", _fn("clusters"), depende=("build",), entradas=("data/processed/base_municipio.parquet",),
               codigo=("src/modeling/clustering.py", "src/modeling/municipal.py", *VIS),
               config=("project", "municipio", "clusters"), saidas=("reports/clusters.json",),
               descricao="perfis territoriais"),
-        Etapa("notebooks", _notebooks, depende=("eda", "interpretabilidade", "treino_municipio", "clusters"),
+        Etapa("notebooks", _fn("notebooks"), depende=("eda", "interpretabilidade", "treino_municipio", "clusters"),
               entradas=("reports/*.json", "reports/*.csv", "reports/eda/*", "images/*.png"),
               codigo=("scripts/gerar_notebooks.py",), saidas=("notebooks/*.ipynb",),
               descricao="gera e executa os notebooks com as saídas atuais"),
@@ -368,7 +431,7 @@ def _linhagem() -> dict:
 
 def run(plano: bool = False, ate: str | None = None, desde: str | None = None, forcar: list[str] | None = None,
         sem_ingestao: bool = False, forcar_ingestao: bool = False, trials: int | None = None,
-        skip_tuning: bool = False) -> Execucao:
+        skip_tuning: bool = False, isolar: bool = True) -> Execucao:
     from src.config import ROOT, settings
     from src.modeling.registry import _git_sha, write_json
 
@@ -376,18 +439,20 @@ def run(plano: bool = False, ate: str | None = None, desde: str | None = None, f
     dir_pipe = s.path("reports") / "pipeline"
     dir_exec = dir_pipe / "execucoes"
     dir_exec.mkdir(parents=True, exist_ok=True)
-    handler = logging.FileHandler(dir_exec / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.log", encoding="utf-8")
+    log_path = dir_exec / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.log"
+    handler = logging.FileHandler(log_path, encoding="utf-8")
+    os.environ[ENV_LOG] = str(log_path)  # herdado pelos processos das etapas
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s | %(message)s"))
     logging.getLogger().addHandler(handler)
     try:
         config = {k: s[k] for k in ("project", "data", "aluno", "municipio", "clusters")}
         ctx = {"trials": trials, "skip_tuning": skip_tuning, "forcar_ingestao": forcar_ingestao}
-        ex = executar(etapas_projeto(), ROOT, dir_pipe / "estado.json", config, ctx, ate=ate, desde=desde,
+        ex = executar(etapas_projeto(isolar), ROOT, dir_pipe / "estado.json", config, ctx, ate=ate, desde=desde,
                       forcar=set(forcar or []), pular={"ingestao"} if sem_ingestao else set(), plano=plano)
         registro = {
             "id": ex.id, "inicio": ex.inicio, "fim": datetime.now(UTC).isoformat(timespec="seconds"),
             "git_sha": _git_sha(), "plano": plano,
-            "opcoes": {"ate": ate, "desde": desde, "forcar": forcar, "sem_ingestao": sem_ingestao,
+            "opcoes": {"isolar": isolar, "ate": ate, "desde": desde, "forcar": forcar, "sem_ingestao": sem_ingestao,
                        "forcar_ingestao": forcar_ingestao, **ctx},
             "etapas": [{"etapa": r.etapa, "status": r.status, "segundos": round(r.segundos, 1),
                         "assinatura": (r.assinatura or "")[:16], "detalhe": r.detalhe} for r in ex.resultados],
@@ -404,6 +469,7 @@ def run(plano: bool = False, ate: str | None = None, desde: str | None = None, f
     finally:
         logging.getLogger().removeHandler(handler)
         handler.close()
+        os.environ.pop(ENV_LOG, None)
 
 
 def _resumo(ex: Execucao) -> None:

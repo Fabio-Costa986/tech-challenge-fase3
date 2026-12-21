@@ -18,34 +18,39 @@ Formato inspirado em *Model Cards for Model Reporting* (Mitchell et al., 2019). 
 
 | Métrica | Baseline (prevalência) | Logística | **LightGBM** |
 |---|---|---|---|
-| ROC‑AUC | 0,500 | 0,661 | **0,660** (IC 95%: 0,643–0,677) |
-| PR‑AUC | 0,407 | 0,550 | 0,550 |
-| Log loss | 0,691 | 0,634 | 0,634 |
-| Brier | 0,249 | 0,223 | 0,223 |
-| ECE | – | 0,019 | 0,016 |
-| Precisão / recall / lift no limiar de capacidade (30%) | – | 0,567 / 0,392 / 1,39 | 0,576 / 0,346 / 1,42 |
+| ROC‑AUC | 0,500 | 0,661 | **0,661** (IC 95%: 0,643–0,678) |
+| PR‑AUC | 0,407 | 0,550 | 0,552 |
+| Log loss | 0,691 | 0,634 | 0,633 |
+| Brier | 0,249 | 0,223 | 0,222 |
+| ECE | – | 0,019 | 0,017 |
+| Precisão / recall / lift no limiar de capacidade (30%) | – | 0,567 / 0,392 / 1,39 | 0,571 / 0,367 / 1,40 |
+| Especificidade / acurácia / acurácia balanceada (30%) | – | 0,794 / 0,631 / 0,593 | 0,810 / 0,630 / 0,589 |
+| Matriz de confusão (mil alunos: VP / FP / FN / VN) | – | 54,8 / 41,9 / 85,0 / 161,7 | 51,3 / 38,6 / 88,5 / 165,0 |
+
+O limiar de 30% vem do treino (OOF) e sinaliza 26% dos alunos do teste. A tabela por capacidade (10% a 50%)
+está em `reports/aluno_limiares.csv` e é regenerada sem retreino por `python -m src avaliar-aluno`.
 
 - **Teto:** o AUC‑oráculo municipal (taxa real do próprio município como escore) é 0,675 e o da escola 0,736.
-  O modelo captura cerca de 91% do ganho sobre o acaso alcançável com informação municipal.
-- **Overfitting:** AUC na CV de 0,675 no treino contra 0,657 na validação (gap de 0,018, desvio-padrão de 0,013 entre dobras).
-- **Ablação:** sem o histórico do município, a AUC cai 0,013 (IC 95% de −0,020 a −0,005).
-- **Tempo:** treinado em 2023 e aplicado a 2024 (só features estruturais), AUC de 0,627 e ECE de 0,013. Em **SP**,
-  ausente em 2023, a AUC é de 0,55 e a prevalência fica subestimada em 5,3 p.p.
+  O modelo captura cerca de 92% do ganho sobre o acaso alcançável com informação municipal.
+- **Overfitting:** AUC na CV de 0,677 no treino contra 0,657 na validação (gap de 0,020, desvio-padrão de 0,013 entre dobras).
+- **Ablação:** sem o histórico do município, a AUC cai 0,017 (IC 95% de −0,023 a −0,010).
+- **Tempo:** treinado em 2023 e aplicado a 2024 (só features estruturais), AUC de 0,628 e ECE de 0,012. Em **SP**,
+  ausente em 2023, a AUC é de 0,55 e a prevalência fica subestimada em 4,7 p.p.
 
 ### Equidade (teste)
 
 | Subgrupo | AUC | Viés de calibração (p.p.) | Observação |
 |---|---|---|---|
-| Nordeste | 0,716 | +0,1 | melhor desempenho |
-| Sudeste / Sul | 0,641 / 0,634 | +0,2 / −1,6 | |
-| Centro‑Oeste | 0,595 | −1,0 | só 3% sinalizados no limiar nacional |
-| Norte / Amazônia Legal | 0,577 / 0,581 | −0,6 / −1,8 | menor discriminação |
-| Capitais (4 no teste) | 0,578 | **−7,1** | risco subestimado: a capital é heterogênea e o modelo só vê a média municipal |
-| Rede estadual | 0,633 | +1,6 | |
+| Nordeste | 0,717 | −0,2 | melhor desempenho |
+| Sudeste / Sul | 0,641 / 0,633 | +0,5 / −1,5 | |
+| Centro‑Oeste | 0,621 | −0,8 | só 7% sinalizados no limiar nacional |
+| Norte / Amazônia Legal | 0,574 / 0,583 | −0,6 / −1,6 | menor discriminação |
+| Capitais (4 no teste) | 0,576 | **−6,5** | risco subestimado: a capital é heterogênea e o modelo só vê a média municipal |
+| Rede estadual | 0,634 | +2,1 | |
 
 ### Fatores (SHAP, 20 mil alunos do teste)
-Participação no |SHAP|: histórico municipal 35%, território (UF/região) 23%, perfil da rede 17%,
-indicadores educacionais 14%, socioeconômico 8% e porte da escola 2%. Aumentam o risco: menor média de
+Participação no |SHAP|: histórico municipal 38%, território (UF/região) 23%, perfil da rede 17%,
+indicadores educacionais 14%, socioeconômico 7% e porte da escola 2%. Aumentam o risco: menor média de
 português e menor taxa do município em t‑1, abandono e distorção idade‑série, rede rural, maior população
 indígena. Reduzem: esgoto da rede pública, tempo integral, aprovação no 1º ano, frequência escolar aos 4‑5 anos.
 

@@ -8,7 +8,7 @@ podem não atingir a meta**.
 > - Prevemos a probabilidade de um aluno do 2º ano **não** estar alfabetizado com AUC de **0,66** em municípios
 >   nunca vistos, perto do teto de **0,675** que qualquer modelo com informação só do município alcançaria.
 >   As probabilidades são calibradas (erro médio de 1,6 p.p.).
-> - O que mais pesa: **desempenho passado do município (35%)**, **UF/região (23%)**, perfil da rede escolar
+> - O que mais pesa: **desempenho passado do município (38%)**, **UF/região (23%)**, perfil da rede escolar
 >   (17%) e fluxo escolar (abandono e distorção idade‑série, 14%). Renda e pobreza pesam só 8%: o Ceará, com
 >   46% de crianças pobres, tem a melhor taxa do país. **Gestão pesa mais que renda.**
 > - Radar 2025: dos 5.448 municípios, **1.481 têm risco crítico** (≥ 75%) de não atingir a meta. O modelo
@@ -43,9 +43,9 @@ o primeiro passo para direcionar formação docente, material e acompanhamento.
 |---|---|
 | Quais fatores têm maior impacto? | §7, SHAP por grupo e por fator, [03_interpretabilidade](notebooks/03_interpretabilidade.ipynb) |
 | Quais municípios apresentam maior risco? | radar 2025, `reports/risco_municipios_2025.csv`, painel |
-| Quais regiões têm padrões semelhantes? | perfis territoriais (§7.4), [05_perfis_territoriais](notebooks/05_perfis_territoriais.ipynb) |
+| Quais regiões têm padrões semelhantes? | perfis territoriais (§7.3 e §9), [05_perfis_territoriais](notebooks/05_perfis_territoriais.ipynb) |
 | Quais municípios podem não atingir metas futuras? | modelo municipal com backtest (§6.3), [04_risco_municipal_metas](notebooks/04_risco_municipal_metas.ipynb) |
-| Quais variáveis mais influenciam o modelo? | ganho, permutação e SHAP (§7.1) |
+| Quais variáveis mais influenciam o modelo? | ganho, permutação e SHAP (§8) |
 
 ## 3. Base de dados
 | Fonte | Conteúdo | Uso |
@@ -89,7 +89,7 @@ BigQuery (Fase 2 + Base dos Dados)
   [docs/design-system.md](docs/design-system.md) e [src/visualization/theme.py](src/visualization/theme.py).
 - **Configuração** em YAML ([config/](config/)): semente, anos, capacidade de intervenção e **catálogo de
   features com disponibilidade temporal** (`t-estrutural`, `t-pre`, `t-1`) e lista de proibidas.
-- **Pipeline orquestrado** (`python -m src pipeline`) com ingestão incremental, contratos, cache e linhagem; **49 testes** (vazamento, contratos, pipeline,
+- **Pipeline orquestrado** (`python -m src pipeline`) com ingestão incremental, contratos, cache e linhagem; **64 testes** (vazamento, contratos, pipeline,
   métricas, compressão); `ruff`; CI no GitHub Actions.
 
 ```bash
@@ -150,28 +150,57 @@ do nº de avaliados (σ² = a + b/n) e quantis conformais. A meta **não é feat
 | Modelo | ROC‑AUC (IC 95%) | PR‑AUC | Log loss | Brier | ECE | Precisão / lift @30% |
 |---|---|---|---|---|---|---|
 | Baseline | 0,500 | 0,407 | 0,691 | 0,249 | – | – |
-| Logística | 0,661 (0,645–0,679) | 0,550 | 0,634 | 0,223 | 0,019 | 0,567 / 1,39 |
-| **LightGBM** | **0,660** (0,643–0,677) | 0,550 | 0,634 | 0,223 | **0,016** | **0,576 / 1,42** |
-| LightGBM sem histórico | 0,646 | 0,535 | 0,641 | 0,226 | 0,015 | 0,550 / 1,35 |
+| Logística | 0,661 (0,643–0,678) | 0,550 | 0,634 | 0,223 | 0,019 | 0,567 / 1,39 |
+| **LightGBM** | **0,661** (0,643–0,678) | 0,552 | 0,633 | 0,222 | **0,017** | **0,571 / 1,40** |
+| LightGBM sem histórico | 0,644 | 0,533 | 0,642 | 0,226 | 0,017 | 0,544 / 1,34 |
 
 ![Comparação](images/aluno_comparacao_modelos.png)
 
-**Por que LightGBM, se empatou?** A diferença pareada de AUC contra a logística é −0,001 (IC 95% de −0,006 a
-+0,002), um empate. Publicamos o LightGBM por ter calibração e precisão no ponto de operação um pouco melhores,
+**No ponto de operação** (sinalizar os 30% de maior risco; limiar definido nas predições OOF do treino e
+aplicado uma única vez ao teste). Positivo = não alfabetizado; unidade = alunos estimados pelo peso amostral
+(343 mil no teste):
+
+| Modelo | VP | FP | FN | VN | Recall | Especificidade | Precisão | Acurácia | Acurácia balanceada |
+|---|---|---|---|---|---|---|---|---|---|
+| Logística | 54,8 mil | 41,9 mil | 85,0 mil | 161,7 mil | 0,39 | 0,79 | 0,57 | 0,631 | 0,593 |
+| **LightGBM** | 51,3 mil | 38,6 mil | 88,5 mil | 165,0 mil | 0,37 | **0,81** | **0,57** | 0,630 | 0,589 |
+
+![Matriz de confusão](images/aluno_matriz_confusao.png)
+
+A acurácia simples (0,63) aparece só como referência: com 41% de positivos, um modelo que diz "todos
+alfabetizados" já acerta 59%. Para decidir, as métricas que importam são recall, precisão e lift no limiar
+escolhido pela capacidade de atendimento. A tabela abaixo mostra esse compromisso (LightGBM,
+[reports/aluno_limiares.csv](reports/aluno_limiares.csv)):
+
+| Capacidade (treino) | Sinalizados no teste | Precisão | Recall | Especificidade | F1 | Lift |
+|---|---|---|---|---|---|---|
+| 10% | 7,4% | 0,65 | 0,12 | 0,96 | 0,20 | 1,59 |
+| 20% | 18,0% | 0,60 | 0,26 | 0,88 | 0,37 | 1,47 |
+| **30%** | **26,2%** | **0,57** | **0,37** | **0,81** | **0,45** | **1,40** |
+| 40% | 36,7% | 0,55 | 0,49 | 0,72 | 0,52 | 1,34 |
+| 50% | 48,1% | 0,51 | 0,61 | 0,61 | 0,56 | 1,26 |
+
+Mais capacidade compra recall ao custo de precisão. Repare que o limiar de "30%", calculado no treino,
+sinaliza 26% dos alunos no teste: os municípios do teste têm, em média, risco previsto um pouco menor.
+Na operação, o limiar deve ser recalculado sobre a população que será atendida (por exemplo, a rede do ano
+corrente), não reaproveitado do treino.
+
+**Por que LightGBM, se empatou?** A diferença pareada de AUC contra a logística é −0,0002 (IC 95% de −0,004 a
++0,003), um empate. Publicamos o LightGBM por ter calibração e precisão no ponto de operação um pouco melhores,
 tratar ausências nativamente e dar SHAP exato. A logística fica registrada como modelo equivalente para
 auditoria (ADR‑007). O empate também diz algo: com variáveis de nível municipal, o sinal é quase aditivo.
 
 **Por que AUC 0,66 é um bom resultado aqui:** a base não tem *nenhum* atributo do aluno (nem frequência, nem
 idade, nem notas anteriores). O máximo que um modelo pode fazer com informação do município é o AUC‑oráculo
-de **0,675**. Chegamos a 0,660, ou seja, **91% do ganho alcançável**. O ganho adicional exige dados de escola e de
+de **0,675**. Chegamos a 0,661, ou seja, **92% do ganho alcançável**. O ganho adicional exige dados de escola e de
 turma (§11).
 
 | Validação | Resultado |
 |---|---|
-| Gap de overfitting (CV) | AUC 0,675 no treino contra 0,657 na validação; desvio-padrão de 0,013 entre dobras |
+| Gap de overfitting (CV) | AUC 0,677 no treino contra 0,657 na validação; desvio-padrão de 0,013 entre dobras |
 | Calibração | pontos sobre a diagonal de 13% a 65% ![](images/aluno_calibracao.png) |
-| Tempo (treino 2023 → teste 2024) | AUC 0,627, ECE 0,013; **SP (ausente em 2023): AUC 0,55** |
-| Equidade | NE 0,72 · SE 0,64 · S 0,63 · CO 0,60 · N 0,58; capitais com risco subestimado em 7 p.p. |
+| Tempo (treino 2023 → teste 2024) | AUC 0,628, ECE 0,012; **SP (ausente em 2023): AUC 0,55** |
+| Equidade | NE 0,72 · SE 0,64 · S 0,63 · CO 0,62 · N 0,57; capitais com risco subestimado em 6,5 p.p. |
 
 ### 7.2 Modelo municipal
 | | MAE (p.p.) | Ganho vs. persistência |
@@ -184,11 +213,24 @@ turma (§11).
 contra 0,515 da regra ingênua ("não atinge se hoje está abaixo da meta"); acurácia 71% contra 49%; o
 intervalo de 80% cobriu 80,0% dos casos.
 
+### 7.3 Perfis territoriais (não supervisionado)
+| k | Silhueta ↑ | Calinski‑Harabasz ↑ | Davies‑Bouldin ↓ | Estabilidade (ARI) ↑ |
+|---|---|---|---|---|
+| **4** | **0,252** | **1.610** | **1,41** | **0,89** |
+| 5 | 0,269 | 1.517 | 1,41 | 0,96 |
+| 6 | 0,273 | 1.406 | 1,51 | 0,87 |
+| 7 | 0,280 | 1.327 | 1,37 | 0,87 |
+| 8 | 0,225 | 1.242 | 1,44 | 0,68 |
+
+Regra: entre os k estáveis (ARI ≥ 0,80), o menor k com silhueta a até 0,03 da melhor. As métricas internas
+variam pouco entre 4 e 7, então menos perfis tornam a política mais acionável. A estrutura é moderada
+(silhueta ≈ 0,25): os perfis são faixas de um contínuo, não grupos isolados.
+
 ## 8. Interpretação dos resultados
 ![Grupos de fatores](images/shap_grupos.png)
 
 1. **Trajetória do município é destino, mas não sentença.** A média de português e a taxa de t‑1 são os dois
-   fatores mais fortes (35% juntos): onde já se alfabetizava pouco, o risco segue alto. Mesmo assim, há
+   fatores mais fortes (o grupo histórico soma 38%): onde já se alfabetizava pouco, o risco segue alto. Mesmo assim, há
    municípios que superam o próprio contexto em até 38 p.p.
 2. **UF importa além do contexto socioeconômico.** RS e BA elevam o risco; CE e MG reduzem, com o mesmo perfil
    de renda. Isso é consistente com o regime de colaboração estado‑municípios (ex.: o PAIC no Ceará), uma hipótese que o modelo sugere mas não prova.
@@ -196,7 +238,7 @@ intervalo de 80% cobriu 80,0% dos casos.
    aprovação no 1º ano, tempo integral e frequência na pré‑escola o reduzem.
 4. **Infraestrutura e ruralidade.** Escolas sem esgoto da rede pública e redes mais rurais e dispersas
    (mais escolas pequenas) aumentam o risco.
-5. **Renda explica pouco depois do território.** O grupo socioeconômico inteiro (pobreza, IDHM, Gini, PIB) soma 8% da explicação.
+5. **Renda explica pouco depois do território.** O grupo socioeconômico inteiro (pobreza, IDHM, Gini, PIB) soma 7% da explicação.
 
 ![Fatores](images/shap_top_fatores.png)
 
@@ -261,7 +303,7 @@ src/evaluation     métricas (ECE, bootstrap por cluster, limiar), interpretabil
 src/visualization  tema (design system), gráficos, EDA
 reports/ images/   métricas, tabelas e figuras geradas
 app/               painel Streamlit
-tests/             49 testes (vazamento, contratos, pipeline sklearn, orquestração, métricas, build)
+tests/             64 testes (vazamento, contratos, pipeline sklearn, orquestração, métricas, build)
 ```
 
 ## 14. Fluxo de Git

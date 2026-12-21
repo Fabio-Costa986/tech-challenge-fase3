@@ -98,6 +98,7 @@ def test_falha_bloqueia_dependentes_e_nao_grava_cache(raiz):
     ex = executar(_dag(raiz, [], falhar="b"), raiz, estado, {"k": 1})
     st = _status(ex)
     assert st["b"] == "falhou" and st["d"] == "bloqueada"
+    assert st["c"] == "executada"  # independente de b: roda mesmo com a falha
     chamadas: list[str] = []
     executar(_dag(raiz, chamadas), raiz, estado, {"k": 1})
     assert "b" in chamadas and "a" not in chamadas  # a ficou em cache; b roda de novo
@@ -140,7 +141,10 @@ def _hist():
 
 def _base_hist():
     """10 mil linhas (mínimo do contrato) com chave única: anos distintos por bloco."""
-    return pd.concat([_hist().assign(ano=_hist()["ano"] + 10 * i) for i in range(5000)], ignore_index=True)
+    base = _hist()
+    df = base.loc[base.index.repeat(5000)].reset_index(drop=True)
+    df["ano"] = df["ano"] + 10 * np.tile(np.arange(5000), len(base))  # chave (ano, município, rede) única
+    return df
 
 
 def test_contrato_raw_aceita_dado_valido():
@@ -167,3 +171,61 @@ def test_contrato_raw_de_alunos_proibe_proficiencia():
                        "peso_aluno": 1.0, "alfabetizado": True, "proficiencia": 700.0})
     with pytest.raises(ContractError, match="proficiencia"):
         validate_raw("alunos", df)
+
+
+# --------------------------------------------------------------------------- isolamento por processo
+def test_etapa_isolada_devolve_o_erro_do_processo_filho():
+    """Ida e volta real por subprocesso: o erro do filho chega ao orquestrador com a mensagem original."""
+    from src.pipeline import isolada
+    with pytest.raises(PipelineError, match="KeyError"):
+        isolada("etapa_que_nao_existe")({})
+
+
+def test_ponto_de_entrada_do_processo_grava_detalhe_e_erro(tmp_path, monkeypatch):
+    import json
+
+    from src import pipeline
+    monkeypatch.setitem(pipeline.FUNCOES, "ok", lambda ctx: {"recebeu": ctx["x"]})
+    monkeypatch.setitem(pipeline.FUNCOES, "quebra", lambda ctx: 1 / 0)
+    assert pipeline.executar_etapa_no_processo("ok", {"x": 7}, tmp_path / "a.json") == 0
+    assert json.loads((tmp_path / "a.json").read_text())["detalhe"] == {"recebeu": 7}
+    assert pipeline.executar_etapa_no_processo("quebra", {}, tmp_path / "b.json") == 1
+    assert "ZeroDivisionError" in json.loads((tmp_path / "b.json").read_text())["erro"]
+
+
+def test_todas_as_etapas_do_projeto_rodam_isoladas_por_padrao():
+    from src.pipeline import FUNCOES, etapas_projeto
+    etapas = etapas_projeto()
+    assert {e.nome for e in etapas} == set(FUNCOES)
+    assert all(e.executar.__name__ == f"isolada_{e.nome}" for e in etapas)
+    assert all(e.executar is FUNCOES[e.nome] for e in etapas_projeto(isolar=False))
+
+
+def test_assinatura_ignora_fim_de_linha_do_codigo(raiz):
+    """Checkout em Windows (CRLF) e Linux (LF) do mesmo código: mesma assinatura, cache preservado."""
+    from src.pipeline import _Hashes, assinatura
+    etapa = Etapa("x", lambda ctx: None, codigo=("mod.py",))
+    (raiz / "mod.py").write_bytes(b"a = 1\nb = 2\n")
+    lf = assinatura(etapa, raiz, _Hashes({}), {}, {})
+    (raiz / "mod.py").write_bytes(b"a = 1\r\nb = 2\r\n")
+    assert assinatura(etapa, raiz, _Hashes({}), {}, {}) == lf
+    (raiz / "mod.py").write_bytes(b"a = 1\nb = 3\n")
+    assert assinatura(etapa, raiz, _Hashes({}), {}, {}) != lf
+
+
+def test_validacao_em_lotes_equivale_a_validacao_em_memoria(tmp_path):
+    """Lotes pequenos forçam a chave duplicada a cair em lotes diferentes: precisa ser detectada."""
+    from src.data.contracts import validate_raw_arquivo
+    base = _base_hist()
+    base.to_parquet(tmp_path / "ok.parquet", index=False)
+    assert validate_raw_arquivo("historico_municipio", tmp_path / "ok.parquet", batch_size=777) == \
+        validate_raw("historico_municipio", base)
+    pd.concat([base, base.iloc[[0]]]).to_parquet(tmp_path / "dup.parquet", index=False)
+    with pytest.raises(ContractError, match="duplicada"):
+        validate_raw_arquivo("historico_municipio", tmp_path / "dup.parquet", batch_size=777)
+    base.assign(taxa_alfabetizacao=101.0).to_parquet(tmp_path / "faixa.parquet", index=False)
+    with pytest.raises(ContractError, match="fora de"):
+        validate_raw_arquivo("historico_municipio", tmp_path / "faixa.parquet", batch_size=777)
+    base.assign(taxa_microdado_sem_peso_ERRADA=1.0).to_parquet(tmp_path / "proib.parquet", index=False)
+    with pytest.raises(ContractError, match="proibida"):
+        validate_raw_arquivo("historico_municipio", tmp_path / "proib.parquet")
