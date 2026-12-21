@@ -149,7 +149,7 @@ flowchart TB
 ## Pipeline de ingestão e treino
 
 Um comando (`python -m src pipeline`) leva a origem no BigQuery até os modelos testados e registrados.
-O orquestrador ([src/pipeline.py](../src/pipeline.py)) é um DAG em Python puro, sem dependências novas (ADR-010).
+O orquestrador ([src/pipeline.py](../src/pipeline.py)) é um DAG em Python puro (ADR-010); a única dependência própria é o `psutil`, da trava de execução.
 
 ```mermaid
 flowchart LR
@@ -161,7 +161,9 @@ flowchart LR
   TA --> X["interpretabilidade"]
   B --> TM["treino_municipio<br/>backtest da meta"]
   B --> C["clusters"]
-  E & X & TM & C --> N["notebooks"]
+  TM --> VR["validacao_radar<br/>× resultado 2025 (UF)"]
+  V --> VR
+  E & X & TM & C & VR --> N["notebooks"]
   TA & TM -.-> R[("models/&lt;run_id&gt;<br/>+ linhagem")]
 ```
 
@@ -172,6 +174,8 @@ flowchart LR
 | Contratos raw | Esquema, chave única, ID IBGE, domínios, faixas e colunas proibidas (`proficiencia`, `taxa_*_ERRADA`) antes do build |
 | Cache por etapa | Assinatura = SHA-256 de entradas + código + seções da configuração + parâmetros. Igual à última execução bem-sucedida e saídas presentes: etapa pulada. A mudança se propaga só para as dependentes |
 | Falha | A etapa que falha não grava cache; as dependentes ficam bloqueadas; o comando sai com código 1 |
+| Execução única | `reports/pipeline/.trava`, criada de forma atômica com o PID e o instante de criação do processo. Uma segunda execução falha com mensagem clara; trava de processo morto (ou PID reaproveitado) é descartada |
+| Entradas explícitas do build | O build declara as 8 tabelas raw que lê. Uma tabela só de validação (`resultado_uf`) não invalida o build nem, em cascata, os modelos |
 | Linhagem | Manifesto: tabelas de origem e `_run_id` da Fase 2. `metadata.json` do modelo: hashes dos dados + linhagem. `reports/pipeline/ultima_execucao.json`: etapas, tempos, status por tabela e run_ids dos modelos |
 
 ## Atributos de qualidade

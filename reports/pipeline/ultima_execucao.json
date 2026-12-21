@@ -1,15 +1,15 @@
 {
-  "id": "20261221T092600Z",
-  "inicio": "2026-12-21T09:26:00+00:00",
-  "fim": "2026-12-21T10:08:54+00:00",
-  "git_sha": "30e3a0e",
+  "id": "20261221T120834Z",
+  "inicio": "2026-12-21T12:08:34+00:00",
+  "fim": "2026-12-21T12:09:14+00:00",
+  "git_sha": "1160d85",
   "plano": false,
   "opcoes": {
     "isolar": true,
     "ate": null,
     "desde": null,
     "forcar": [],
-    "sem_ingestao": false,
+    "sem_ingestao": true,
     "forcar_ingestao": false,
     "trials": null,
     "skip_tuning": false
@@ -17,83 +17,75 @@
   "etapas": [
     {
       "etapa": "ingestao",
-      "status": "executada",
-      "segundos": 29.7,
-      "assinatura": "29492e49283a3e16",
-      "detalhe": {
-        "alunos": "inalterada",
-        "porte_escola": "inalterada",
-        "historico_municipio": "inalterada",
-        "metas_municipio": "inalterada",
-        "censo_escola": "inalterada",
-        "municipio_inep": "inalterada",
-        "municipio_socioeconomico": "inalterada",
-        "municipio_economia": "inalterada",
-        "eda_proficiencia": "inalterada"
-      }
+      "status": "pulada",
+      "segundos": 0.0,
+      "assinatura": "",
+      "detalhe": null
     },
     {
       "etapa": "validar",
       "status": "cache",
       "segundos": 0.0,
-      "assinatura": "5cbcc7773f81369d",
+      "assinatura": "de29e4151bcf9cd4",
       "detalhe": null
     },
     {
       "etapa": "build",
       "status": "cache",
       "segundos": 0.0,
-      "assinatura": "661d2622aba8b9b6",
+      "assinatura": "e1ab5d9d2a65d7ad",
       "detalhe": null
     },
     {
       "etapa": "eda",
-      "status": "executada",
-      "segundos": 50.0,
+      "status": "cache",
+      "segundos": 0.0,
       "assinatura": "1a383fa224610e11",
       "detalhe": null
     },
     {
       "etapa": "treino_aluno",
-      "status": "executada",
-      "segundos": 2270.4,
+      "status": "cache",
+      "segundos": 0.0,
       "assinatura": "6e9d30a9f0268b5c",
-      "detalhe": {
-        "run_id": "aluno-20261221T092725Z-30e3a0e",
-        "auc_teste_lgbm": 0.6607
-      }
+      "detalhe": null
     },
     {
       "etapa": "treino_municipio",
-      "status": "executada",
-      "segundos": 71.6,
-      "assinatura": "5bf53dea33160cb5",
-      "detalhe": {
-        "run_id": "municipio-20261221T100618Z-30e3a0e",
-        "campeao": "lgbm"
-      }
+      "status": "cache",
+      "segundos": 0.0,
+      "assinatura": "c39f29ea7f8a4187",
+      "detalhe": null
     },
     {
       "etapa": "clusters",
-      "status": "executada",
-      "segundos": 19.1,
-      "assinatura": "b44bc6853110ecef",
-      "detalhe": {
-        "k": 4
-      }
+      "status": "cache",
+      "segundos": 0.0,
+      "assinatura": "13659a14e5cadab9",
+      "detalhe": null
     },
     {
       "etapa": "interpretabilidade",
-      "status": "executada",
-      "segundos": 84.8,
+      "status": "cache",
+      "segundos": 0.0,
       "assinatura": "4f3bf4208a319264",
       "detalhe": null
     },
     {
+      "etapa": "validacao_radar",
+      "status": "executada",
+      "segundos": 4.6,
+      "assinatura": "8d90ef55610caab3",
+      "detalhe": {
+        "erro_delta_medio_pp": -7.05,
+        "mudam_de_faixa": 2719
+      }
+    },
+    {
       "etapa": "notebooks",
       "status": "executada",
-      "segundos": 48.0,
-      "assinatura": "79745cddb3eec897",
+      "segundos": 35.3,
+      "assinatura": "0a98ce955a459c3f",
       "detalhe": null
     }
   ],
@@ -186,11 +178,30 @@
           }
         ]
       }
+    },
+    "resultado_uf": {
+      "linhas": 172,
+      "content_sha256": "9e825c6768e541bb",
+      "extraida_em": "2026-12-21T12:04:53+00:00",
+      "fase2_run_id": {
+        "{project}.gold.meta_vs_resultado": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:30:00.907040+00:00"
+          }
+        ],
+        "{project}.gold.resultado_oficial": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:29:53.308356+00:00"
+          }
+        ]
+      }
     }
   },
   "modelos": {
     "aluno": "aluno-20261221T092725Z-30e3a0e",
     "aluno_logreg": "aluno-20261221T092725Z-30e3a0e",
-    "municipio": "municipio-20261221T100618Z-30e3a0e"
+    "municipio": "municipio-20261221T120803Z-1160d85"
   }
 }

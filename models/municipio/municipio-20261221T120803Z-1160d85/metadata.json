@@ -1,0 +1,264 @@
+{
+  "run_id": "municipio-20261221T120803Z-1160d85",
+  "experimento": "municipio",
+  "criado_em": "2026-12-21T12:08:03+00:00",
+  "git_sha": "1160d85",
+  "seed": 42,
+  "python": "3.12.4",
+  "bibliotecas": {
+    "scikit-learn": "1.6.1",
+    "lightgbm": "4.6.0",
+    "pandas": "2.2.3",
+    "numpy": "2.1.3",
+    "shap": "0.47.2",
+    "optuna": "4.3.0"
+  },
+  "dados": {
+    "alunos": "ef4b96c5c640ceb28a783a06c6b3fa7ab0598b492a2809712ac8e837287afe55",
+    "historico_municipio": "26da468339dac3360130450a03b3f1afbc23d08e23f7287b18db4f46960cbff5",
+    "metas_municipio": "b07848d0f24d1fa0715415b92a18e2fc6126897a3114db5df627b6c0b6c47363",
+    "censo_escola": "5b256fc654bc3a88b28a97b9ceddc9d99bc7b55ff2913d542881199b34304975",
+    "municipio_inep": "73ce44f1d079f03ddeedd1193798544712587f09a33e140518fb7065a7dd8a74",
+    "municipio_socioeconomico": "4f9dab7f2f8a3a566116253bbfb92da56f0a9aaf195c796a03a5b5c952e20faf",
+    "municipio_economia": "733eec502c86e2541dab85efdb4d49cf4f8523cd67022b9df46a0a3bc7d8cd95",
+    "eda_proficiencia": "e45987345122a58fc9836898e62c40295a5ce64a2f666af4d59c47c781214fd1",
+    "porte_escola": "3a10d2d0c0830995607b690360519c9cc0c51e641e7e2c4024308f5172049e7c",
+    "resultado_uf": "33cf4a169a83f6607ffb8bffc304592bdec2900b95e3a002d5523cd68677704f"
+  },
+  "linhagem": {
+    "alunos": {
+      "fontes": {
+        "{project}.silver.alunos": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-11-03T00:28:23+00:00",
+          "linhas": 3867999
+        }
+      },
+      "fase2_run_id": {
+        "{project}.silver.alunos": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:28:16.910263+00:00"
+          }
+        ]
+      }
+    },
+    "historico_municipio": {
+      "fontes": {
+        "{project}.gold.fct_alfabetizacao_municipio": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-11-03T00:31:24+00:00",
+          "linhas": 23995
+        }
+      },
+      "fase2_run_id": {
+        "{project}.gold.fct_alfabetizacao_municipio": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:29:48.985553+00:00"
+          }
+        ]
+      }
+    },
+    "metas_municipio": {
+      "fontes": {
+        "{project}.gold.meta_vs_resultado": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-11-03T00:31:28+00:00",
+          "linhas": 37755
+        }
+      },
+      "fase2_run_id": {
+        "{project}.gold.meta_vs_resultado": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:30:00.907040+00:00"
+          }
+        ]
+      }
+    },
+    "censo_escola": {
+      "fontes": {
+        "basedosdados.br_inep_censo_escolar.escola": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-09-24T19:07:36+00:00",
+          "linhas": 4272656
+        }
+      },
+      "fase2_run_id": {}
+    },
+    "municipio_inep": {
+      "fontes": {
+        "basedosdados.br_inep_indicadores_educacionais.municipio": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-01-19T19:21:14+00:00",
+          "linhas": 1277948
+        }
+      },
+      "fase2_run_id": {}
+    },
+    "municipio_socioeconomico": {
+      "fontes": {
+        "basedosdados.br_bd_diretorios_brasil.municipio": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-11-05T17:55:42+00:00",
+          "linhas": 5571
+        },
+        "basedosdados.br_ibge_censo_2022.municipio": {
+          "tipo": "TABLE",
+          "modificada_em": "2024-11-28T14:27:17+00:00",
+          "linhas": 5570
+        },
+        "basedosdados.mundo_onu_adh.municipio": {
+          "tipo": "VIEW",
+          "modificada_em": "2021-07-18T16:30:40+00:00",
+          "linhas": 0,
+          "definicao_sha256": "676714e77deab2b8"
+        }
+      },
+      "fase2_run_id": {}
+    },
+    "municipio_economia": {
+      "fontes": {
+        "basedosdados.br_fnde_fundeb.indicador_municipal": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-10-05T13:28:22+00:00",
+          "linhas": 7221985
+        },
+        "basedosdados.br_ibge_pib.municipio": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-05-07T15:30:58+00:00",
+          "linhas": 122466
+        },
+        "basedosdados.br_ibge_populacao.municipio": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-01-28T00:34:18+00:00",
+          "linhas": 191099
+        }
+      },
+      "fase2_run_id": {}
+    },
+    "eda_proficiencia": {
+      "fontes": {
+        "{project}.silver.alunos": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-11-03T00:28:23+00:00",
+          "linhas": 3867999
+        }
+      },
+      "fase2_run_id": {
+        "{project}.silver.alunos": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:28:16.910263+00:00"
+          }
+        ]
+      }
+    },
+    "porte_escola": {
+      "fontes": {
+        "{project}.silver.alunos": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-11-03T00:28:23+00:00",
+          "linhas": 3867999
+        }
+      },
+      "fase2_run_id": {
+        "{project}.silver.alunos": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:28:16.910263+00:00"
+          }
+        ]
+      }
+    },
+    "resultado_uf": {
+      "fontes": {
+        "{project}.gold.meta_vs_resultado": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-11-03T00:31:28+00:00",
+          "linhas": 37755
+        },
+        "{project}.gold.resultado_oficial": {
+          "tipo": "TABLE",
+          "modificada_em": "2026-11-03T00:31:32+00:00",
+          "linhas": 24171
+        }
+      },
+      "fase2_run_id": {
+        "{project}.gold.meta_vs_resultado": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:30:00.907040+00:00"
+          }
+        ],
+        "{project}.gold.resultado_oficial": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:29:53.308356+00:00"
+          }
+        ]
+      }
+    }
+  },
+  "features": [
+    "taxa_t",
+    "media_portugues_t",
+    "log_alunos_avaliados_t",
+    "proficiencia_media_t",
+    "rede_n_escolas_ai",
+    "rede_matriculas_por_escola",
+    "rede_prop_matricula_escola_rural",
+    "rede_prop_integral",
+    "rede_alunos_por_turma",
+    "rede_alunos_por_docente",
+    "rede_indice_infraestrutura",
+    "rede_prop_biblioteca_ou_sala_leitura",
+    "rede_prop_internet_aprendizagem",
+    "rede_prop_esgoto_rede_publica",
+    "rede_prop_material_pedagogico_infantil",
+    "rede_prop_pretos_pardos_indigenas",
+    "rede_prop_transporte_publico",
+    "inep_distorcao_idade_serie_t1",
+    "inep_aprovacao_1_ano_t1",
+    "inep_docentes_superior_t1",
+    "inep_adequacao_docente_g1_t1",
+    "inep_regularidade_docente_baixa_t1",
+    "inep_horas_aula_diarias_t1",
+    "log_pib_per_capita_t1",
+    "fundeb_invest_por_aluno_t1",
+    "fundeb_desp_professor_por_aluno_t1",
+    "idhm",
+    "idhm_e",
+    "idhm_r",
+    "indice_gini",
+    "prop_pobreza_criancas",
+    "atlas_freq_escola_4_5",
+    "censo22_alfabetizacao_15_mais",
+    "censo22_log_densidade",
+    "censo22_prop_indigena",
+    "capital_uf",
+    "amazonia_legal",
+    "regiao",
+    "sigla_uf"
+  ],
+  "sigma": {
+    "a": 73.96480382993778,
+    "b": 4728.905368506146
+  },
+  "quantis_z": [
+    -1.2206879119277207,
+    1.1618603582873162
+  ],
+  "backtest": {
+    "n": 5232,
+    "taxa_nao_atingiu_real": 0.46712538226299694,
+    "roc_auc": 0.7911456951348661,
+    "brier": 0.18489023034273924,
+    "brier_regra_ingenua": 0.514717125382263,
+    "acuracia_p50": 0.7121559633027523,
+    "acuracia_regra_ingenua": 0.485282874617737,
+    "cobertura_intervalo_80": 0.7998517420311342,
+    "previsto_nao_atingir_medio": 0.46107778471084027
+  }
+}

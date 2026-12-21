@@ -1,0 +1,70 @@
+{
+  "ufs_comparadas": 25,
+  "agregacao_2024": {
+    "erro_medio_pp": 0.26928022278166,
+    "erro_max_abs_pp": 1.1316508955728253
+  },
+  "delta_previsto_medio_pp": 2.21670348975381,
+  "delta_observado_medio_pp": 9.267999999999999,
+  "erro_delta": {
+    "medio_pp": -7.051296510246191,
+    "mae_pp": 7.989971702645621,
+    "mediano_pp": -7.848805704851536,
+    "ufs_subestimadas": 21,
+    "spearman_previsto_x_observado": 0.19
+  },
+  "metas_uf_2025": {
+    "ufs": 25,
+    "atingiram": 19,
+    "nao_atingiram": 6,
+    "previstas_abaixo_da_meta": 16,
+    "previstas_abaixo_e_nao_atingiram": 6,
+    "previstas_abaixo_mas_atingiram": 10,
+    "previstas_acima_mas_nao_atingiram": 0,
+    "acuracia": 0.6
+  },
+  "sensibilidade_ajuste_uf": {
+    "reproduz_radar_publicado": true,
+    "faixas_publicadas": {
+      "baixo": 1621,
+      "moderado": 1260,
+      "alto": 990,
+      "critico": 1481
+    },
+    "faixas_ajustadas": {
+      "baixo": 2456,
+      "moderado": 1283,
+      "alto": 853,
+      "critico": 760
+    },
+    "municipios_que_mudam_de_faixa": 2719,
+    "p_medio_publicado": 0.48824698248494985,
+    "p_medio_ajustado": 0.36146325379703287,
+    "transicao": {
+      "baixo": {
+        "baixo": 1402,
+        "moderado": 219,
+        "alto": 0,
+        "critico": 0
+      },
+      "moderado": {
+        "baixo": 577,
+        "moderado": 447,
+        "alto": 236,
+        "critico": 0
+      },
+      "alto": {
+        "baixo": 365,
+        "moderado": 277,
+        "alto": 234,
+        "critico": 114
+      },
+      "critico": {
+        "baixo": 112,
+        "moderado": 340,
+        "alto": 383,
+        "critico": 646
+      }
+    }
+  }
+}

@@ -75,12 +75,18 @@ estima quantos alunos dela precisam de apoio.
 | Algoritmo | LightGBM (campeão entre persistência, ridge e LightGBM), variância heterocedástica σ² = a + b/n (a 74,0, b 4.729) e quantis conformais dos resíduos normalizados fora‑da‑dobra |
 | Validação | Dobras espaciais por região imediata, 5×5. MAE: persistência 12,5 p.p., ridge 9,0, **LightGBM 8,8** (29% de ganho) |
 | Backtest | Dados de 2023 → status real da meta de 2024 (5.232 municípios): AUC 0,791, Brier 0,185 (regra ingênua: 0,515), acurácia 0,712 (regra ingênua: 0,485), cobertura do IC 80% de 0,800 |
+| Validação 2025 | Contra o resultado oficial de 2025 por UF (ADR‑011): variação média prevista +2,2 p.p. × observada +9,3 p.p.; 21 de 25 UFs subestimadas. Das 16 UFs previstas abaixo da meta, 6 não atingiram; nenhuma prevista acima falhou |
 | Saída | `reports/risco_municipios_2025.csv`: taxa prevista, IC 80%, P(não atingir), faixa (baixo < 25% ≤ moderado < 50% ≤ alto < 75% ≤ crítico) e desvio positivo encolhido (ADR‑009) |
 
 **Limitação crítica (RS):** a taxa média dos municípios gaúchos caiu de 72,7% (2023) para 52,5% (2024), ano das
 enchentes. O modelo, treinado com uma única transição anual, projeta persistência, e por isso 50% dos municípios do Sul
-estão na faixa crítica. Se o choque for transitório, o risco do RS está superestimado. Recomenda-se ler o RS
-à parte e re‑treinar assim que sair o resultado de 2025.
+estão na faixa crítica. Em 2025 a rede pública do RS recuperou 7 p.p., mais do que o previsto, e ainda ficou
+17 p.p. abaixo da meta. Recomenda-se ler o RS à parte.
+
+**Limitação confirmada em 2025:** o modelo previu quase persistência e o país teve a maior melhora da série. O
+radar ordena bem o risco, mas superestima seu nível. Ajustado pelo erro de cada UF, a faixa crítica cai de 1.481
+para 760 municípios (`reports/radar_2025_ajustado_uf.csv`). Re‑treinar com o resultado municipal de 2025 assim
+que estiver na Gold.
 
 ## 3. Dados, privacidade e ética
 - Microdado de aluno pseudonimizado; o `id_escola` é re‑sorteado a cada edição (ADR‑005), e nenhuma tentativa de
