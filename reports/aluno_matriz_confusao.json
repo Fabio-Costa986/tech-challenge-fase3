@@ -1,0 +1,38 @@
+{
+  "positivo": "não alfabetizado",
+  "previsto_positivo": "sinalizado (p >= limiar)",
+  "unidade": "alunos estimados (soma do peso amostral) no teste",
+  "capacidade_operacional": 0.3,
+  "matriz_confusao": {
+    "lgbm": {
+      "limiar": 0.4875509514389112,
+      "vp": 51274.5086452961,
+      "fp": 38578.056686639786,
+      "fn": 88486.32249617577,
+      "vn": 164965.63464224339,
+      "total": 343304.52247035503,
+      "recall": 0.3668732378486921,
+      "especificidade": 0.8104679322912255,
+      "precisao": 0.5706515830224363,
+      "valor_preditivo_negativo": 0.6508753631448574,
+      "acuracia": 0.6298785164014616,
+      "taxa_falso_positivo": 0.1895320677087745,
+      "taxa_falso_negativo": 0.6331267621513079
+    },
+    "logreg": {
+      "limiar": 0.48495543393945834,
+      "vp": 54789.39332640171,
+      "fp": 41868.59318983555,
+      "fn": 84971.43781507015,
+      "vn": 161675.09813904762,
+      "total": 343304.52247035503,
+      "recall": 0.39202252075147975,
+      "especificidade": 0.7943016906272725,
+      "precisao": 0.5668377265152096,
+      "valor_preditivo_negativo": 0.6554930824940639,
+      "acuracia": 0.6305320125345608,
+      "taxa_falso_positivo": 0.20569830937272743,
+      "taxa_falso_negativo": 0.6079774792485203
+    }
+  }
+}

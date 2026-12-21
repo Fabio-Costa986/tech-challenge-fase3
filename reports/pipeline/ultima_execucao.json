@@ -1,0 +1,196 @@
+{
+  "id": "20261221T092600Z",
+  "inicio": "2026-12-21T09:26:00+00:00",
+  "fim": "2026-12-21T10:08:54+00:00",
+  "git_sha": "30e3a0e",
+  "plano": false,
+  "opcoes": {
+    "isolar": true,
+    "ate": null,
+    "desde": null,
+    "forcar": [],
+    "sem_ingestao": false,
+    "forcar_ingestao": false,
+    "trials": null,
+    "skip_tuning": false
+  },
+  "etapas": [
+    {
+      "etapa": "ingestao",
+      "status": "executada",
+      "segundos": 29.7,
+      "assinatura": "29492e49283a3e16",
+      "detalhe": {
+        "alunos": "inalterada",
+        "porte_escola": "inalterada",
+        "historico_municipio": "inalterada",
+        "metas_municipio": "inalterada",
+        "censo_escola": "inalterada",
+        "municipio_inep": "inalterada",
+        "municipio_socioeconomico": "inalterada",
+        "municipio_economia": "inalterada",
+        "eda_proficiencia": "inalterada"
+      }
+    },
+    {
+      "etapa": "validar",
+      "status": "cache",
+      "segundos": 0.0,
+      "assinatura": "5cbcc7773f81369d",
+      "detalhe": null
+    },
+    {
+      "etapa": "build",
+      "status": "cache",
+      "segundos": 0.0,
+      "assinatura": "661d2622aba8b9b6",
+      "detalhe": null
+    },
+    {
+      "etapa": "eda",
+      "status": "executada",
+      "segundos": 50.0,
+      "assinatura": "1a383fa224610e11",
+      "detalhe": null
+    },
+    {
+      "etapa": "treino_aluno",
+      "status": "executada",
+      "segundos": 2270.4,
+      "assinatura": "6e9d30a9f0268b5c",
+      "detalhe": {
+        "run_id": "aluno-20261221T092725Z-30e3a0e",
+        "auc_teste_lgbm": 0.6607
+      }
+    },
+    {
+      "etapa": "treino_municipio",
+      "status": "executada",
+      "segundos": 71.6,
+      "assinatura": "5bf53dea33160cb5",
+      "detalhe": {
+        "run_id": "municipio-20261221T100618Z-30e3a0e",
+        "campeao": "lgbm"
+      }
+    },
+    {
+      "etapa": "clusters",
+      "status": "executada",
+      "segundos": 19.1,
+      "assinatura": "b44bc6853110ecef",
+      "detalhe": {
+        "k": 4
+      }
+    },
+    {
+      "etapa": "interpretabilidade",
+      "status": "executada",
+      "segundos": 84.8,
+      "assinatura": "4f3bf4208a319264",
+      "detalhe": null
+    },
+    {
+      "etapa": "notebooks",
+      "status": "executada",
+      "segundos": 48.0,
+      "assinatura": "79745cddb3eec897",
+      "detalhe": null
+    }
+  ],
+  "fontes": {
+    "alunos": {
+      "linhas": 3354637,
+      "content_sha256": "f6091966657e0a65",
+      "extraida_em": "2026-12-19T17:05:14+00:00",
+      "fase2_run_id": {
+        "{project}.silver.alunos": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:28:16.910263+00:00"
+          }
+        ]
+      }
+    },
+    "historico_municipio": {
+      "linhas": 23995,
+      "content_sha256": "43371596a1f8d684",
+      "extraida_em": "2026-12-19T17:05:27+00:00",
+      "fase2_run_id": {
+        "{project}.gold.fct_alfabetizacao_municipio": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:29:48.985553+00:00"
+          }
+        ]
+      }
+    },
+    "metas_municipio": {
+      "linhas": 37560,
+      "content_sha256": "a7fd33eb8dddaaa3",
+      "extraida_em": "2026-12-19T17:05:34+00:00",
+      "fase2_run_id": {
+        "{project}.gold.meta_vs_resultado": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:30:00.907040+00:00"
+          }
+        ]
+      }
+    },
+    "censo_escola": {
+      "linhas": 318062,
+      "content_sha256": "638fa4a7ba9af937",
+      "extraida_em": "2026-12-19T17:05:47+00:00",
+      "fase2_run_id": {}
+    },
+    "municipio_inep": {
+      "linhas": 22280,
+      "content_sha256": "ad1d690c53f39c6b",
+      "extraida_em": "2026-12-19T17:05:50+00:00",
+      "fase2_run_id": {}
+    },
+    "municipio_socioeconomico": {
+      "linhas": 5571,
+      "content_sha256": "6286deebf962c826",
+      "extraida_em": "2026-12-19T17:05:55+00:00",
+      "fase2_run_id": {}
+    },
+    "municipio_economia": {
+      "linhas": 22280,
+      "content_sha256": "ad981ef0428daa06",
+      "extraida_em": "2026-12-19T17:06:00+00:00",
+      "fase2_run_id": {}
+    },
+    "eda_proficiencia": {
+      "linhas": 129,
+      "content_sha256": "93c33159a5dc6a7b",
+      "extraida_em": "2026-12-19T17:06:03+00:00",
+      "fase2_run_id": {
+        "{project}.silver.alunos": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:28:16.910263+00:00"
+          }
+        ]
+      }
+    },
+    "porte_escola": {
+      "linhas": 79273,
+      "content_sha256": "d0544c75e2752162",
+      "extraida_em": "2026-12-19T17:05:21+00:00",
+      "fase2_run_id": {
+        "{project}.silver.alunos": [
+          {
+            "run_id": "20261103T002534Z-7e1e21",
+            "processado_em": "2026-11-03T00:28:16.910263+00:00"
+          }
+        ]
+      }
+    }
+  },
+  "modelos": {
+    "aluno": "aluno-20261221T092725Z-30e3a0e",
+    "aluno_logreg": "aluno-20261221T092725Z-30e3a0e",
+    "municipio": "municipio-20261221T100618Z-30e3a0e"
+  }
+}
