@@ -23,6 +23,14 @@ def main(argv: list[str] | None = None) -> int:
     ex.add_argument("--dry-run", action="store_true", help="só estima bytes processados (custo)")
     ex.add_argument("--only", nargs="*", help="nomes das extrações")
     ex.add_argument("--force", action="store_true", help="baixa mesmo se a origem não mudou")
+    ex.add_argument("--verificar", action="store_true",
+                    help="só compara a origem com o manifesto (metadados, sem custo); não baixa nada")
+    ex.add_argument("--sem-arquivos", action="store_true",
+                    help="com --verificar: não avalia data/raw (CI, onde os Parquet não existem)")
+    ex.add_argument("--saida", help="com --verificar: grava o resultado em JSON neste caminho")
+    ex.add_argument("--markdown", help="com --verificar: grava um resumo em Markdown (corpo de issue)")
+    ex.add_argument("--falhar-se-mudou", action="store_true",
+                    help="com --verificar: sai com código 3 se alguma origem mudou")
     sub.add_parser("build", help="data/raw -> data/processed (bases analíticas + contratos)")
     sub.add_parser("eda", help="análise exploratória -> reports/eda + images/eda_*")
     tr = sub.add_parser("train-aluno", help="modelo de aluno (tuning, CV, teste, ablação, equidade)")
@@ -54,7 +62,25 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s | %(message)s",
                         datefmt="%H:%M:%S")
     t0 = time.time()
-    if args.cmd == "extract":
+    if args.cmd == "extract" and args.verificar:
+        import json
+        from pathlib import Path
+
+        from src.data.extract import relatorio_markdown, verificar
+        res = verificar(only=args.only, checar_arquivos=not args.sem_arquivos)
+        for nome, r in res["tabelas"].items():
+            estado = "ERRO" if "erro" in r else ("MUDOU" if r["mudou_na_origem"] else "igual")
+            logging.getLogger("src").info("%-26s %-6s %s", nome, estado,
+                                          r.get("erro") or ", ".join(r.get("fontes_alteradas", {})))
+        if args.saida:
+            Path(args.saida).write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
+        if args.markdown:
+            Path(args.markdown).write_text(relatorio_markdown(res), encoding="utf-8")
+        if res["erros"]:
+            return 2
+        if args.falhar_se_mudou and res["mudou_na_origem"]:
+            return 3
+    elif args.cmd == "extract":
         from src.data.extract import run
         run(only=args.only, dry_run=args.dry_run, force=args.force)
     elif args.cmd == "build":
