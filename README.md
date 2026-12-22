@@ -24,6 +24,7 @@ podem não atingir a meta**.
 | Notebooks | [notebooks/](notebooks/) 01 EDA → 05 perfis, executados e com saídas |
 | Arquitetura | [docs/arquitetura.md](docs/arquitetura.md) (C4 nos níveis 1 a 4) · [docs/design-system.md](docs/design-system.md) |
 | Decisões | [docs/adr/](docs/adr/) ADR‑001 a ADR‑011 |
+| Operação | [docs/operacao.md](docs/operacao.md) (aviso de mudança na origem, atualização dos dados, credenciais) |
 | Modelo | [docs/model-card.md](docs/model-card.md) · dados: [docs/dados.md](docs/dados.md) |
 | Vídeo | roteiro em [docs/roteiro_video.md](docs/roteiro_video.md) |
 
@@ -91,8 +92,8 @@ BigQuery (Fase 2 + Base dos Dados)
   [docs/design-system.md](docs/design-system.md) e [src/visualization/theme.py](src/visualization/theme.py).
 - **Configuração** em YAML ([config/](config/)): semente, anos, capacidade de intervenção e **catálogo de
   features com disponibilidade temporal** (`t-estrutural`, `t-pre`, `t-1`) e lista de proibidas.
-- **Pipeline orquestrado** (`python -m src pipeline`) com ingestão incremental, contratos, cache e linhagem; **80 testes** (vazamento, contratos, pipeline,
-  métricas, compressão); `ruff`; CI no GitHub Actions.
+- **Pipeline orquestrado** (`python -m src pipeline`) com ingestão incremental, contratos, cache e linhagem
+  (§5.1 a §5.3); **80 testes**, `ruff` e CI no GitHub Actions (§5.5).
 
 ```bash
 python -m venv .venv && .venv\Scripts\activate      # Linux/macOS: source .venv/bin/activate
@@ -103,27 +104,121 @@ make pipeline                                       # BigQuery -> validação ->
 make test && make app
 ```
 
-**Pipeline de ingestão e treino** (`python -m src pipeline`, [ADR‑010](docs/adr/ADR-010-pipeline-de-ingestao-e-treino.md)):
+### 5.1 Pipeline de ingestão e treino
+Um comando, `python -m src pipeline`, leva a origem no BigQuery até os modelos testados, registrados e
+documentados ([ADR‑010](docs/adr/ADR-010-pipeline-de-ingestao-e-treino.md)). É um DAG em Python puro: cada etapa
+declara dependências, arquivos de entrada, código e seções da configuração, e só roda de novo quando algo disso muda.
+
+```mermaid
+flowchart LR
+  BQ[("BigQuery<br/>gold · silver · Base dos Dados")] --> I["ingestao"]
+  I --> V["validar"] --> B["build"]
+  B --> E["eda"]
+  B --> TA["treino_aluno"] --> X["interpretabilidade"]
+  B --> TM["treino_municipio"] --> VR["validacao_radar"]
+  B --> C["clusters"]
+  V --> VR
+  E & X & TM & C & VR --> N["notebooks"]
+```
 
 | Etapa | O que faz | Roda de novo quando |
 |---|---|---|
 | `ingestao` | lê gold, silver e fontes públicas do BigQuery para `data/raw`, gravando em lotes | uma tabela de origem mudou (metadados gratuitos) ou o SQL mudou; regravação da Fase 2 com a mesma linhagem é pulada |
-| `validar` | contratos da camada raw (esquema, chave, domínios, colunas proibidas) | um arquivo raw mudou de conteúdo |
-| `build` | bases analíticas com regras temporais | raw, código ou configuração mudaram |
-| `treino_aluno` → `interpretabilidade` | tuning, CV agrupada, teste, ablação, equidade, registro; SHAP | base, features ou hiperparâmetros mudaram |
-| `treino_municipio`, `clusters`, `eda`, `notebooks` | modelo de metas, perfis, EDA, notebooks executados | idem |
+| `validar` | contratos da camada raw (esquema, chave, domínios, faixas, colunas proibidas) | um arquivo raw mudou de conteúdo |
+| `build` | bases analíticas com regras temporais (lê 8 tabelas raw, declaradas explicitamente) | uma dessas tabelas, o código ou a configuração mudaram |
+| `eda` | análise exploratória, hipóteses e figuras | base, código ou configuração mudaram |
+| `treino_aluno` → `interpretabilidade` | tuning, CV agrupada, teste, ablação, equidade, matriz de confusão, registro; SHAP | base, features ou hiperparâmetros mudaram |
+| `treino_municipio`, `clusters` | modelo de metas com backtest e radar 2025; perfis territoriais | base, código ou configuração mudaram |
 | `validacao_radar` | radar 2025 contra o resultado oficial de 2025 por UF (ADR‑011) | radar ou resultado oficial mudaram |
+| `notebooks` | gera e executa os 5 notebooks com as saídas atuais | qualquer relatório ou figura mudou |
 
-Sem mudanças, uma nova execução termina em segundos. Opções: `--plano` (mostra o que rodaria), `--desde ETAPA`,
-`--ate ETAPA`, `--forcar ETAPA`, `--sem-ingestao` (sem GCP) e `--skip-tuning`. Cada execução grava
-`reports/pipeline/ultima_execucao.json`, com o status de cada tabela, os tempos e a linhagem até o `_run_id` da Fase 2.
-Só uma execução por vez: uma segunda falha com mensagem clara (trava em `reports/pipeline/.trava`, descartada
-sozinha se o processo dono morreu).
+**Garantias de execução**
+- **Cache por assinatura:** SHA‑256 de entradas, código, configuração e parâmetros. Sem mudanças, uma nova
+  execução termina em segundos. A mudança se propaga só para as etapas dependentes.
+- **Isolamento:** cada etapa roda num processo próprio, para devolver a memória ao sistema entre etapas.
+  Uma etapa que falha bloqueia só as que dependem dela.
+- **Execução única:** uma segunda execução simultânea falha com mensagem clara. A trava fica em
+  `reports/pipeline/.trava` e é descartada sozinha se o processo dono morreu.
+- **Registro:** cada execução grava `reports/pipeline/ultima_execucao.json`, com o status de cada tabela, os
+  tempos, os modelos produzidos e a linhagem até o `_run_id` da Fase 2.
 
-**Aviso de mudança na origem:** `python -m src extract --verificar` compara a origem com o manifesto sem nenhuma
-consulta paga. O workflow agendado [verificar-origem](.github/workflows/verificar-origem.yml) faz isso todo dia e
-abre uma issue quando a gold muda. Rotina e configuração das credenciais (sem chave JSON) em
-[docs/operacao.md](docs/operacao.md).
+Opções: `--plano` (mostra o que rodaria), `--ate ETAPA`, `--desde ETAPA`, `--forcar ETAPA`, `--sem-ingestao`
+(sem GCP), `--forcar-ingestao`, `--trials N` e `--skip-tuning`.
+
+### 5.2 Ingestão em detalhe
+A ingestão ([src/data/extract.py](src/data/extract.py)) executa 10 extrações, cada uma um SQL versionado em
+[src/data/sql/](src/data/sql/):
+
+| Extração | Origem | Uso |
+|---|---|---|
+| `alunos` | silver da Fase 2 (3,35 milhões de alunos, sem a proficiência) | alvo e peso amostral |
+| `historico_municipio`, `metas_municipio` | gold da Fase 2 | histórico t‑1, metas (só como limiar) |
+| `resultado_uf` | gold da Fase 2 (resultado e meta por UF) | só validação do radar 2025 |
+| `porte_escola`, `censo_escola`, `municipio_inep` | INEP e Censo Escolar (Base dos Dados) | perfil da rede, indicadores t‑1 |
+| `municipio_socioeconomico`, `municipio_economia` | IBGE, Atlas/PNUD, PIB, FUNDEB (Base dos Dados) | contexto socioeconômico |
+| `eda_proficiencia` | silver da Fase 2, agregada | só EDA |
+
+**Passos para cada tabela**
+1. **Monta o SQL** com os parâmetros da configuração e calcula o hash dele.
+2. **Impressão digital da origem:** data de modificação, número de linhas e, para views, o hash da definição.
+   Vem da API de metadados do BigQuery, que **não fatura bytes**.
+3. **Decide sem custo:** se o SQL, a impressão digital e o arquivo local (SHA‑256) batem com o manifesto, a
+   extração é pulada.
+4. **Regravação sem mudança:** se a impressão digital mudou, mas todas as tabelas alteradas são da Fase 2 e
+   a linhagem (`_run_id`, `_processed_at`) é a mesma, a extração também é pulada. Essa consulta lê só as
+   duas colunas, alguns MB.
+5. **Consulta e grava em lotes:** o resultado vai lote a lote para um arquivo temporário, com os mesmos tipos
+   do `to_dataframe()`. O pico de memória da `alunos` caiu de 1.078 MB para cerca de 530 MB.
+6. **Compara o conteúdo, não os bytes:** um hash independente da ordem das linhas decide se o arquivo muda.
+   Dado igual não reescreve o arquivo e não dispara retreino.
+7. **Manifesto** (`data/raw/_manifest.json`, versionado): hash do SQL, impressões digitais, linhas, colunas,
+   hashes, bytes faturados e a linhagem até a Fase 2. O projeto GCP aparece sempre como `{project}`.
+
+| Status | Quando | Custo |
+|---|---|---|
+| `inalterada` | SQL, origem e arquivo iguais ao manifesto | zero |
+| `linhagem_igual` | origem regravada pela Fase 2 com o mesmo dado | poucos MB |
+| `conteudo_igual` | consultou, mas o conteúdo é o mesmo; arquivo intacto | consulta completa |
+| `atualizada` | o conteúdo mudou; arquivo substituído, etapas dependentes rodam | consulta completa |
+
+Todas as consultas rodam com teto de bytes (`maximum_bytes_billed`) e rótulos de custo por etapa. `--dry-run`
+estima o custo sem baixar nada; `--force` ignora os atalhos dos passos 3 e 4.
+
+Depois da ingestão, a etapa `validar` aplica os **contratos da camada raw**, lendo em lotes: esquema, chave
+única, ID IBGE, domínios, faixas e colunas proibidas (por exemplo, `proficiencia`). Um contrato violado para o
+pipeline antes do build.
+
+### 5.3 Aviso de mudança na origem
+- **Sob demanda:** `python -m src extract --verificar` compara a origem com o manifesto usando só metadados
+  (**custo zero**) e lista o que a próxima ingestão baixaria. `--markdown` gera um resumo, e
+  `--falhar-se-mudou` devolve o código 3 quando algo mudou.
+- **Diário:** o workflow [verificar-origem](.github/workflows/verificar-origem.yml) roda às 08:00 de Brasília
+  e abre uma issue `origem-atualizada` (ou comenta na que está aberta) quando a gold ou a silver mudam.
+- **Credencial:** Workload Identity Federation, sem chave JSON, restrita a este repositório e só à leitura
+  de metadados. Sem os secrets, o workflow termina verde com um aviso.
+- **Retreino manual:** publicar um modelo novo continua sendo uma decisão humana. A rotina e a configuração
+  estão em [docs/operacao.md](docs/operacao.md).
+
+### 5.4 Comandos
+| Comando | O que faz |
+|---|---|
+| `python -m src pipeline` | pipeline completo, com cache (atalho: `make pipeline`) |
+| `python -m src pipeline --plano` | mostra o que rodaria, sem executar (`make pipeline-plano`) |
+| `python -m src all` | pipeline sem ingestão (usa `data/raw`; `make all`) |
+| `python -m src extract [--only T ...] [--force] [--dry-run]` | só a ingestão |
+| `python -m src extract --verificar [--sem-arquivos] [--markdown F] [--falhar-se-mudou]` | origem × manifesto, sem custo |
+| `python -m src build` · `eda` · `train-aluno` · `interpret` · `train-municipio` · `clusters` | etapas avulsas |
+| `python -m src avaliar-aluno` | matriz de confusão, limiares e equidade a partir das predições salvas (~10 s, sem retreino) |
+| `python -m src validar-radar` | radar 2025 × resultado oficial por UF (~5 s) |
+| `make test` · `make lint` · `make notebooks` · `make app` | testes, lint, notebooks, painel |
+
+### 5.5 Qualidade e automação
+- **80 testes** ([tests/](tests/)): vazamento, contratos, pipeline sklearn, orquestração e cache, trava,
+  ingestão com um BigQuery falso (custo, linhagem, lotes, verificação), métricas, validação do radar e build.
+- **CI** ([ci.yml](.github/workflows/ci.yml)): todo PR para a `main` passa por lint (`ruff`), testes e smoke
+  test do pipeline, sem credenciais GCP. O smoke test também reprova qualquer arquivo versionado que atribua o projeto GCP (`ALFAB_GCP_PROJECT=...`).
+- **Segurança:** o projeto GCP só existe no `.env` (não versionado); manifesto, relatórios e logs usam
+  `{project}`.
 
 ## 6. Etapas da modelagem
 
@@ -324,20 +419,27 @@ variam pouco entre 4 e 7, então menos perfis tornam a política mais acionável
 ```
 config/            settings.yaml, features.yaml (catálogo temporal + proibidas)
 data/raw|processed extrações (não versionadas) e bases de modelagem
-docs/              arquitetura C4, design system, dados, model card, ADRs, roteiro do vídeo
+docs/              arquitetura C4, design system, dados, model card, ADRs, operação, roteiro do vídeo
+.github/workflows  ci.yml (lint, testes, smoke) e verificar-origem.yml (aviso diário de mudança na gold)
 notebooks/         01_eda … 05_perfis (gerados por scripts/gerar_notebooks.py e executados)
-src/data           SQL, ingestão incremental, build, contratos raw e analíticos
-src/pipeline.py    orquestrador (DAG, cache por assinatura, registro de execução)
+src/data           SQL, ingestão incremental (verificação, linhagem, lotes), build, contratos
+src/pipeline.py    orquestrador (DAG, cache por assinatura, isolamento, trava, registro de execução)
 src/preprocessing  catálogo de features, engenharia, ColumnTransformer
 src/modeling       splits, tuning, calibração, registry, treino aluno/município, clusters
-src/evaluation     métricas (ECE, bootstrap por cluster, limiar), interpretabilidade
+src/evaluation     métricas (matriz de confusão, ECE, bootstrap, limiares), interpretabilidade, validação do radar
 src/visualization  tema (design system), gráficos, EDA
 reports/ images/   métricas, tabelas e figuras geradas
 app/               painel Streamlit
-tests/             80 testes (vazamento, contratos, pipeline sklearn, orquestração, métricas, build)
+tests/             80 testes (vazamento, contratos, pipeline sklearn, orquestração, ingestão, métricas, radar, build)
 ```
 
 ## 14. Fluxo de Git
-`main` protegida; uma branch por etapa (`feat/extracao`, `feat/eda`, `feat/modelo-aluno`, …), PR com
-template (checklist de vazamento, testes e ADR) e CI verde antes do merge. Commits no padrão *Conventional
-Commits*. Veja [CONTRIBUTING.md](CONTRIBUTING.md).
+`main` protegida; uma branch por entrega, PR com template (checklist de vazamento, testes e ADR) e CI verde
+antes do merge. Commits no padrão *Conventional Commits*. Veja [CONTRIBUTING.md](CONTRIBUTING.md).
+
+| PR | Entrega |
+|---|---|
+| #1 | Fase 3: modelos de alfabetização, radar de metas, pipeline de ingestão e treino, CI |
+| #2 | Pipeline sem falta de memória (etapas isoladas, leitura em lotes), ingestão robusta, métricas de decisão (matriz de confusão, limiares, Davies‑Bouldin) |
+| #3 | Validação do radar 2025 com o resultado oficial por UF (ADR‑011) e trava de execução única |
+| #4 | Ingestão: aviso diário de mudança na origem, atalho por linhagem da Fase 2 e download em lotes |
