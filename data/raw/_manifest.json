@@ -8,12 +8,13 @@
     "municipio_socioeconomico": 0.0008,
     "municipio_economia": 0.0,
     "eda_proficiencia": 0.1216,
-    "resultado_uf": 0.004
+    "resultado_uf": 0.004,
+    "porte_escola": 0.1041
   },
   "alunos": {
     "description": "Alunos avaliados (Silver Fase 2), sem proficiência",
-    "extracted_at": "2026-12-19T17:05:14+00:00",
-    "job_id": "34feb05d-9842-448c-91fb-13451aa29e57",
+    "extracted_at": "2026-12-22T13:12:19+00:00",
+    "job_id": "0293616d-0461-41d9-90b4-f116e4975c76",
     "query_sha256": "50befa8da938a842",
     "bytes_billed": 0,
     "rows": 3354637,
@@ -48,8 +49,8 @@
   },
   "historico_municipio": {
     "description": "Resultado oficial municipal (Gold Fase 2)",
-    "extracted_at": "2026-12-19T17:05:27+00:00",
-    "job_id": "1e5ae00a-61d1-4c17-8177-49c9685b26c1",
+    "extracted_at": "2026-12-22T13:12:30+00:00",
+    "job_id": "c7e1f7f7-d5cd-4153-97c8-a78b6ebd3e64",
     "query_sha256": "b8d1297f7c308f47",
     "bytes_billed": 0,
     "rows": 23995,
@@ -96,8 +97,8 @@
   },
   "metas_municipio": {
     "description": "Metas pactuadas municipais (Gold Fase 2)",
-    "extracted_at": "2026-12-19T17:05:34+00:00",
-    "job_id": "725a6c09-cbdf-435b-b160-0356c4ebf2e2",
+    "extracted_at": "2026-12-22T13:12:37+00:00",
+    "job_id": "6c11ceee-d66a-4bc5-bded-9b372d83f506",
     "query_sha256": "cfd6f0a028eec8da",
     "bytes_billed": 0,
     "rows": 37560,
@@ -198,8 +199,8 @@
   },
   "municipio_inep": {
     "description": "Indicadores educacionais INEP por município",
-    "extracted_at": "2026-12-19T17:05:50+00:00",
-    "job_id": "dc09325d-f787-48cf-a9df-cc3844093b95",
+    "extracted_at": "2026-12-22T13:12:43+00:00",
+    "job_id": "cdfeee87-a3e8-4800-896d-9242ba306781",
     "query_sha256": "33819217706d01e8",
     "bytes_billed": 0,
     "rows": 22280,
@@ -364,8 +365,8 @@
   },
   "porte_escola": {
     "description": "Inscritos por escola no ano t",
-    "extracted_at": "2026-12-19T17:05:21+00:00",
-    "job_id": "6296b9b0-59b6-44e3-9531-41ab612ee690",
+    "extracted_at": "2026-12-22T13:12:24+00:00",
+    "job_id": "42dc5c57-93f2-4af7-a877-c86168d8b93d",
     "query_sha256": "10b8bf4809303416",
     "bytes_billed": 0,
     "rows": 79273,
@@ -395,10 +396,10 @@
   },
   "resultado_uf": {
     "description": "Resultado oficial e meta por UF (somente validação do radar 2025)",
-    "extracted_at": "2026-12-21T12:04:53+00:00",
-    "job_id": "60525279-1298-4981-b2e1-7e341a351bad",
+    "extracted_at": "2026-12-22T13:12:47+00:00",
+    "job_id": "d4a964d5-666d-44b1-b506-b768a8325861",
     "query_sha256": "52bd012571a8582a",
-    "bytes_billed": 20971520,
+    "bytes_billed": 0,
     "rows": 172,
     "columns": [
       "sigla_uf",

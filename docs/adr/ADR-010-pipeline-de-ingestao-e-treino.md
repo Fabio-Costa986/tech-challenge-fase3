@@ -37,3 +37,14 @@ treino_aluno → interpretabilidade / treino_municipio / clusters → notebooks`
   `--sem-ingestao` roda sem credenciais GCP (CI, revisão).
 - O estado do cache é local (`reports/pipeline/estado.json`, fora do git). Em outra máquina, a primeira execução
   roda tudo.
+
+## Evolução (2026-12-22)
+- **Regravação sem mudança:** quando a impressão digital muda, mas a linhagem da Fase 2 (`_run_id`,
+  `_processed_at`) das tabelas alteradas é a do manifesto, a extração é pulada (`linhagem_igual`). A consulta
+  de linhagem lê só duas colunas (o BigQuery é colunar), em vez de pagar a consulta completa.
+- **Download em lotes:** Arrow → Parquet, convertendo cada lote com os mesmos tipos do `to_dataframe()`
+  (inteiros e booleanos anuláveis, db-dtypes). Arquivos byte a byte iguais aos do método antigo; pico de
+  memória da `alunos` de 1.078 MB para cerca de 530 MB.
+- **Aviso automático:** `extract --verificar` (só metadados, custo zero) e o workflow agendado
+  `verificar-origem`, que abre uma issue quando a origem muda. Credencial por Workload Identity Federation,
+  restrita a este repositório e a `bigquery.metadataViewer` ([operação](../operacao.md)). O retreino segue manual.
