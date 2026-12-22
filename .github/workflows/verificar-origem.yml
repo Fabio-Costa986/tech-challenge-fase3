@@ -1,0 +1,93 @@
+# Aviso automático de mudança na origem (gold/silver da Fase 2 e fontes públicas).
+#
+# Todo dia compara a origem no BigQuery com o data/raw/_manifest.json versionado, usando SÓ a API de
+# metadados (nenhuma consulta é faturada). Se alguma tabela mudou, abre uma issue com o rótulo
+# `origem-atualizada` (ou comenta na que já está aberta). A ingestão e o retreino continuam manuais:
+# publicar um modelo novo é uma decisão humana.
+#
+# Credenciais: Workload Identity Federation, sem chave JSON no repositório. Enquanto os secrets abaixo não
+# existirem, o workflow termina sem erro e só registra um aviso. Configuração: docs/operacao.md.
+#   ALFAB_GCP_PROJECT     projeto GCP com a gold/silver (mascarado nos logs pelo GitHub)
+#   GCP_WIF_PROVIDER      projects/<número>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#   GCP_SERVICE_ACCOUNT   conta de serviço com bigquery.metadataViewer nos datasets gold e silver
+name: verificar-origem
+
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 08:00 em Brasília
+  workflow_dispatch:
+
+concurrency:
+  group: verificar-origem
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+  id-token: write   # token OIDC para a federação de identidade com o GCP
+
+jobs:
+  verificar:
+    name: Origem x manifesto (metadados, sem custo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ALFAB_GCP_PROJECT: ${{ secrets.ALFAB_GCP_PROJECT }}
+      TEM_WIF: ${{ secrets.GCP_WIF_PROVIDER != '' && secrets.GCP_SERVICE_ACCOUNT != '' && secrets.ALFAB_GCP_PROJECT != '' }}
+    steps:
+      - name: Credenciais configuradas?
+        if: env.TEM_WIF != 'true'
+        run: echo "::notice::Secrets do GCP ausentes; verificação pulada. Ver docs/operacao.md."
+
+      - uses: actions/checkout@v4
+        if: env.TEM_WIF == 'true'
+
+      - uses: google-github-actions/auth@v2
+        if: env.TEM_WIF == 'true'
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: actions/setup-python@v5
+        if: env.TEM_WIF == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Dependências mínimas (só o necessário para ler metadados)
+        if: env.TEM_WIF == 'true'
+        run: pip install $(grep -E '^(pandas|numpy|pyarrow|pyyaml|google-cloud-bigquery|db-dtypes)==' requirements.txt)
+
+      - name: Verificar
+        id: verificar
+        if: env.TEM_WIF == 'true'
+        run: |
+          set +e
+          python -m src extract --verificar --sem-arquivos --falhar-se-mudou \
+            --saida verificacao.json --markdown verificacao.md
+          codigo=$?
+          set -e
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          cat verificacao.md >> "$GITHUB_STEP_SUMMARY"
+          # 0 = nada mudou; 3 = origem mudou; 2 = falha ao ler metadados; outro = erro
+          if [ "$codigo" != "0" ] && [ "$codigo" != "3" ] && [ "$codigo" != "2" ]; then exit "$codigo"; fi
+
+      - name: Abrir ou atualizar a issue
+        if: env.TEM_WIF == 'true' && (steps.verificar.outputs.codigo == '3' || steps.verificar.outputs.codigo == '2')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rotulo="origem-atualizada"
+          gh label create "$rotulo" --color FBCA04 --description "A gold/silver mudou desde o último manifesto" --force
+          aberta=$(gh issue list --label "$rotulo" --state open --json number --jq '.[0].number')
+          if [ -n "$aberta" ]; then
+            gh issue comment "$aberta" --body-file verificacao.md
+          else
+            gh issue create --title "Origem atualizada: rodar a ingestão" --label "$rotulo" --body-file verificacao.md
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: env.TEM_WIF == 'true' && always()
+        with:
+          name: verificacao-origem
+          path: verificacao.*
+          if-no-files-found: ignore

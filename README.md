@@ -91,7 +91,7 @@ BigQuery (Fase 2 + Base dos Dados)
   [docs/design-system.md](docs/design-system.md) e [src/visualization/theme.py](src/visualization/theme.py).
 - **Configuração** em YAML ([config/](config/)): semente, anos, capacidade de intervenção e **catálogo de
   features com disponibilidade temporal** (`t-estrutural`, `t-pre`, `t-1`) e lista de proibidas.
-- **Pipeline orquestrado** (`python -m src pipeline`) com ingestão incremental, contratos, cache e linhagem; **72 testes** (vazamento, contratos, pipeline,
+- **Pipeline orquestrado** (`python -m src pipeline`) com ingestão incremental, contratos, cache e linhagem; **80 testes** (vazamento, contratos, pipeline,
   métricas, compressão); `ruff`; CI no GitHub Actions.
 
 ```bash
@@ -107,7 +107,7 @@ make test && make app
 
 | Etapa | O que faz | Roda de novo quando |
 |---|---|---|
-| `ingestao` | lê gold, silver e fontes públicas do BigQuery para `data/raw` | uma tabela de origem mudou (metadados gratuitos) ou o SQL mudou |
+| `ingestao` | lê gold, silver e fontes públicas do BigQuery para `data/raw`, gravando em lotes | uma tabela de origem mudou (metadados gratuitos) ou o SQL mudou; regravação da Fase 2 com a mesma linhagem é pulada |
 | `validar` | contratos da camada raw (esquema, chave, domínios, colunas proibidas) | um arquivo raw mudou de conteúdo |
 | `build` | bases analíticas com regras temporais | raw, código ou configuração mudaram |
 | `treino_aluno` → `interpretabilidade` | tuning, CV agrupada, teste, ablação, equidade, registro; SHAP | base, features ou hiperparâmetros mudaram |
@@ -119,6 +119,11 @@ Sem mudanças, uma nova execução termina em segundos. Opções: `--plano` (mos
 `reports/pipeline/ultima_execucao.json`, com o status de cada tabela, os tempos e a linhagem até o `_run_id` da Fase 2.
 Só uma execução por vez: uma segunda falha com mensagem clara (trava em `reports/pipeline/.trava`, descartada
 sozinha se o processo dono morreu).
+
+**Aviso de mudança na origem:** `python -m src extract --verificar` compara a origem com o manifesto sem nenhuma
+consulta paga. O workflow agendado [verificar-origem](.github/workflows/verificar-origem.yml) faz isso todo dia e
+abre uma issue quando a gold muda. Rotina e configuração das credenciais (sem chave JSON) em
+[docs/operacao.md](docs/operacao.md).
 
 ## 6. Etapas da modelagem
 
@@ -329,7 +334,7 @@ src/evaluation     métricas (ECE, bootstrap por cluster, limiar), interpretabil
 src/visualization  tema (design system), gráficos, EDA
 reports/ images/   métricas, tabelas e figuras geradas
 app/               painel Streamlit
-tests/             72 testes (vazamento, contratos, pipeline sklearn, orquestração, métricas, build)
+tests/             80 testes (vazamento, contratos, pipeline sklearn, orquestração, métricas, build)
 ```
 
 ## 14. Fluxo de Git

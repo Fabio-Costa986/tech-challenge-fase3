@@ -170,6 +170,9 @@ flowchart LR
 | Mecanismo | Como funciona |
 |---|---|
 | Ingestão incremental | Para cada tabela citada no SQL, a API de metadados (gratuita) devolve `modified` e `num_rows`. SQL e impressão digital iguais aos do manifesto + arquivo íntegro: a extração é pulada, sem nenhuma consulta |
+| Regravação sem mudança | Impressão digital mudou, mas todas as tabelas alteradas são da Fase 2 e `_run_id`/`_processed_at` são os do manifesto: extração pulada (`linhagem_igual`). A consulta lê só essas 2 colunas |
+| Download em lotes | O resultado é gravado lote a lote (Arrow → Parquet), com os mesmos tipos do `to_dataframe()`. Pico de memória da `alunos`: 1.078 MB → cerca de 530 MB |
+| Aviso de mudança | `extract --verificar` (só metadados) + workflow diário `verificar-origem`, que abre issue. Credencial por Workload Identity Federation, só `bigquery.metadataViewer` (docs/operacao.md) |
 | Conteúdo, não bytes | Quando a consulta roda, o hash de conteúdo (independente da ordem das linhas) decide se o arquivo muda. Dado igual não dispara re-treino |
 | Contratos raw | Esquema, chave única, ID IBGE, domínios, faixas e colunas proibidas (`proficiencia`, `taxa_*_ERRADA`) antes do build |
 | Cache por etapa | Assinatura = SHA-256 de entradas + código + seções da configuração + parâmetros. Igual à última execução bem-sucedida e saídas presentes: etapa pulada. A mudança se propaga só para as dependentes |
