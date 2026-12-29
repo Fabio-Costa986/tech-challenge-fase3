@@ -1,13 +1,13 @@
 {
-  "id": "20261229T225402Z",
-  "inicio": "2026-12-29T22:54:02+00:00",
-  "fim": "2026-12-29T23:13:40+00:00",
-  "git_sha": "fb8b8ba",
+  "id": "20261229T231543Z",
+  "inicio": "2026-12-29T23:15:43+00:00",
+  "fim": "2026-12-29T23:16:15+00:00",
+  "git_sha": "09ca7b2",
   "plano": false,
   "opcoes": {
     "isolar": true,
     "ate": null,
-    "desde": "build",
+    "desde": null,
     "forcar": [],
     "sem_ingestao": true,
     "forcar_ingestao": false,
@@ -31,69 +31,58 @@
     },
     {
       "etapa": "build",
-      "status": "executada",
-      "segundos": 12.9,
+      "status": "cache",
+      "segundos": 0.0,
       "assinatura": "36d462e04f79eaaa",
       "detalhe": null
     },
     {
       "etapa": "eda",
-      "status": "executada",
-      "segundos": 20.3,
+      "status": "cache",
+      "segundos": 0.0,
       "assinatura": "12016f8529dccf28",
       "detalhe": null
     },
     {
       "etapa": "treino_aluno",
-      "status": "executada",
-      "segundos": 932.0,
+      "status": "cache",
+      "segundos": 0.0,
       "assinatura": "f170ffa525883d90",
-      "detalhe": {
-        "run_id": "aluno-20261229T225439Z-fb8b8ba",
-        "auc_teste_lgbm": 0.6604
-      }
+      "detalhe": null
     },
     {
       "etapa": "treino_municipio",
-      "status": "executada",
-      "segundos": 39.7,
+      "status": "cache",
+      "segundos": 0.0,
       "assinatura": "de9da176fc87d5c9",
-      "detalhe": {
-        "run_id": "municipio-20261229T231045Z-fb8b8ba",
-        "campeao": "lgbm"
-      }
+      "detalhe": null
     },
     {
       "etapa": "clusters",
-      "status": "executada",
-      "segundos": 13.6,
+      "status": "cache",
+      "segundos": 0.0,
       "assinatura": "ddcaa549b4f1711a",
-      "detalhe": {
-        "k": 4
-      }
+      "detalhe": null
     },
     {
       "etapa": "interpretabilidade",
-      "status": "executada",
-      "segundos": 128.8,
+      "status": "cache",
+      "segundos": 0.0,
       "assinatura": "c5749b2dac79ce05",
       "detalhe": null
     },
     {
       "etapa": "validacao_radar",
-      "status": "executada",
-      "segundos": 4.4,
+      "status": "cache",
+      "segundos": 0.0,
       "assinatura": "ca2894dae22727cc",
-      "detalhe": {
-        "erro_delta_medio_pp": -7.05,
-        "mudam_de_faixa": 2719
-      }
+      "detalhe": null
     },
     {
       "etapa": "notebooks",
       "status": "executada",
-      "segundos": 25.7,
-      "assinatura": "ffbc058622301e24",
+      "segundos": 32.4,
+      "assinatura": "cd4963363db09c4f",
       "detalhe": null
     }
   ],

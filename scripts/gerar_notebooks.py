@@ -290,7 +290,7 @@ Não é métrica do modelo: mostra quanto a leitura do radar muda com a informa�
         code("""sa = v["sensibilidade_ajuste_uf"]
 display(pd.DataFrame({"publicado": sa["faixas_publicadas"], "ajustado": sa["faixas_ajustadas"]}))
 print("municípios que mudam de faixa:", sa["municipios_que_mudam_de_faixa"])
-pd.DataFrame(sa["transicao"]).T.rename_axis("publicado \\ ajustado")"""),
+pd.DataFrame(sa["transicao"]).T.rename_axis("publicado (linhas) × ajustado (colunas)")"""),
     ])
 
 
