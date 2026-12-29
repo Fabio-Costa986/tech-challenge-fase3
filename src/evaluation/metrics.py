@@ -132,6 +132,43 @@ def tabela_limiares(y: np.ndarray, p: np.ndarray, w: np.ndarray, capacidades,
     return pd.DataFrame(linhas)
 
 
+def corr_ponderada(x, y, w) -> float:
+    """Correlação de Pearson ponderada (NaN se uma das variáveis não varia)."""
+    x, y, w = (np.asarray(v, dtype=float) for v in (x, y, w))
+    dx, dy = x - np.average(x, weights=w), y - np.average(y, weights=w)
+    den = np.sqrt(np.average(dx**2, weights=w) * np.average(dy**2, weights=w))
+    return float(np.average(dx * dy, weights=w) / den) if den > 0 else float("nan")
+
+
+def auc_oraculo(y: np.ndarray, w: np.ndarray, grupos, n: np.ndarray | None = None,
+                sem_o_proprio: bool = False) -> float:
+    """AUC de um 'oráculo' que conhece a taxa REAL do grupo (escola, município) e nada mais.
+
+    Vazamento proposital: o escore de cada aluno é a taxa ponderada do alvo no seu grupo. Alunos do mesmo grupo
+    recebem o mesmo escore, então esta AUC é o teto de qualquer modelo cujas features só variam entre grupos.
+    Com o próprio aluno na taxa, o teto é otimista (o escore contém o rótulo); sem ele (leave-one-out), é
+    conservador. O teto verdadeiro fica entre os dois.
+
+    No grão comprimido cada linha representa `n` alunos com o mesmo desfecho e peso total `w`: o peso de cada
+    aluno é aproximado por w / n. Sem o próprio aluno, um grupo de um aluno só recebe a taxa geral."""
+    y = np.asarray(y, dtype=float)
+    w = np.asarray(w, dtype=float)
+    codigos = pd.factorize(np.asarray(grupos))[0]
+    if (codigos < 0).any():
+        raise ValueError("auc_oraculo: há linhas sem grupo")
+    soma_yw = np.bincount(codigos, weights=w * y)
+    soma_w = np.bincount(codigos, weights=w)
+    if not sem_o_proprio:
+        escore = soma_yw[codigos] / soma_w[codigos]
+    else:
+        wi = w / (np.asarray(n, dtype=float) if n is not None else 1.0)
+        resto = soma_w[codigos] - wi
+        ok = resto > 1e-9 * soma_w[codigos]
+        geral = float(soma_yw.sum() / soma_w.sum())
+        escore = np.where(ok, (soma_yw[codigos] - wi * y) / np.where(ok, resto, 1.0), geral)
+    return float(roc_auc_score(y, escore, sample_weight=w))
+
+
 def bootstrap_cluster(y: np.ndarray, p: np.ndarray, w: np.ndarray, groups: np.ndarray, reps: int,
                       seed: int, metric=roc_auc_score, p_ref: np.ndarray | None = None) -> dict:
     """IC 95% por bootstrap de clusters. Com p_ref, devolve o IC da DIFERENÇA pareada

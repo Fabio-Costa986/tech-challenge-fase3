@@ -6,8 +6,10 @@ Desenho experimental (docs/adr/ADR-002 e ADR-003):
   2. Busca de hiperparâmetros (Optuna) em amostra de municípios do treino, CV agrupada.
   3. CV agrupada 5 dobras no treino completo: baseline (prior), regressão logística, LightGBM.
      Produz predições OOF (para limiar e calibração) e o gap treino x validação (overfitting).
-  4. Ajuste final no treino, avaliação única no teste com IC por bootstrap de municípios.
-  5. Ablação (sem histórico) e teste temporal (treina 2023 -> testa 2024, conjunto estrutural).
+  4. Ajuste final no treino, avaliação única no teste com IC por bootstrap de municípios. No mesmo teste,
+     o teto de referência: a AUC de um oráculo que conhece a taxa real do município e da escola.
+  5. Ablação (sem histórico, com limiar também tirado das predições OOF do treino) e teste temporal
+     (treina 2023 -> testa 2024, conjunto estrutural).
   6. Equidade: desempenho e calibração por região, rede, localização e área diferenciada.
   7. Decisão: matriz de confusão no limiar operacional e tabela de limiares por capacidade
      (limiares calculados nas predições OOF do treino, aplicados ao teste).
@@ -28,7 +30,7 @@ from src.data.build import load_processed
 from src.evaluation import metrics as M
 from src.modeling.calibration import CalibratedPipeline, fit_isotonic
 from src.modeling.registry import new_run_id, save_run, write_json
-from src.modeling.splits import amostra_grupos, assert_disjuntos, cv_grupos, holdout_grupos
+from src.modeling.splits import amostra_grupos, assert_disjuntos, cv_grupos, recorte_aluno
 from src.modeling.tuning import tune_lgbm
 from src.preprocessing.features import catalog
 from src.preprocessing.pipeline import build_pipeline
@@ -88,8 +90,7 @@ def run(n_trials: int | None = None, skip_tuning: bool = False) -> dict:
     c = catalog()
 
     base = load_processed("base_aluno")
-    df = base[base["ano"] == cfg["ano_modelagem"]].reset_index(drop=True)
-    tr_idx, te_idx = holdout_grupos(df, c.target, group, cfg["test_size"], seed)
+    df, tr_idx, te_idx = recorte_aluno(base, cfg, c.target, seed)
     train, test = df.iloc[tr_idx].reset_index(drop=True), df.iloc[te_idx].reset_index(drop=True)
     split_info = {
         "ano": cfg["ano_modelagem"], "alunos_treino": int(train["n_alunos"].sum()),
@@ -124,7 +125,6 @@ def run(n_trials: int | None = None, skip_tuning: bool = False) -> dict:
         oofs[nome], rows = cv_oof(nome, "completo", params, train, group, cfg["cv_folds"], seed)
         cv_rows.append(rows)
     cv_df = pd.concat(cv_rows)
-    cv_df.to_csv(rep_dir / "cv_aluno_dobras.csv", index=False)
 
     _, y_tr, w_tr = _xyw(train)
     # Limiar operacional e calibração decididos SÓ com OOF do treino.
@@ -156,11 +156,33 @@ def run(n_trials: int | None = None, skip_tuning: bool = False) -> dict:
     resultados["lgbm"]["diff_auc_vs_logreg"] = M.bootstrap_cluster(
         y_te, preds["lgbm"], w_te, g_te, cfg["bootstrap_reps"], seed, p_ref=preds["logreg"])
 
+    # Teto no MESMO teste: oráculo que conhece a taxa real do grupo (metrics.auc_oraculo). Sem dado individual
+    # do aluno, um modelo de contexto não separa alunos dentro do grupo em que suas features deixam de variar.
+    auc_lgbm = resultados["lgbm"]["roc_auc"]
+    teto = {}
+    for nome, chave in {"municipio": test[group].astype(str),
+                        "municipio_rede": test[group].astype(str) + "|" + test["rede_canonica"].astype(str),
+                        "escola": test["id_escola"].astype(str)}.items():
+        otimista = M.auc_oraculo(y_te, w_te, chave)
+        conservador = M.auc_oraculo(y_te, w_te, chave, n=test["n_alunos"].to_numpy(), sem_o_proprio=True)
+        teto[nome] = {"auc_com_o_proprio_aluno": otimista, "auc_sem_o_proprio_aluno": conservador,
+                      "fracao_capturada_pelo_lgbm": {"teto_otimista": (auc_lgbm - 0.5) / (otimista - 0.5),
+                                                     "teto_conservador": (auc_lgbm - 0.5) / (conservador - 0.5)}}
+    log.info("teto (oráculo) no teste: %s", {k: round(v["auc_sem_o_proprio_aluno"], 4) for k, v in teto.items()})
+
     # ------------------------------------------------------------ 4. ablação e teste temporal
+    # O limiar da ablação segue a regra do modelo completo: sai das predições OOF do TREINO (CV agrupada do
+    # conjunto estrutural), nunca do teste. Tirado do teste, ele acertaria a fração sinalizada por construção e
+    # deixaria a comparação de precisão, recall e lift otimista para o modelo sem histórico.
     log.info("ablação: lgbm estrutural (sem histórico)")
+    oofs["lgbm_estrutural"], cv_estr = cv_oof("lgbm", "estrutural", best_params, train, group, cfg["cv_folds"],
+                                              seed)
+    cv_todos = pd.concat([cv_df, cv_estr.assign(modelo="lgbm_estrutural")])
+    cv_todos.to_csv(rep_dir / "cv_aluno_dobras.csv", index=False)
+    lim_por_modelo["lgbm_estrutural"] = M.limiar_capacidade(oofs["lgbm_estrutural"], w_tr, cap)
     m_estr = _fit("lgbm", "estrutural", best_params, *_xyw(train), seed)
     p_estr = m_estr.predict_proba(X_te)[:, 1]
-    resultados["lgbm_estrutural"] = M.classificacao(y_te, p_estr, w_te, M.limiar_capacidade(p_estr, w_te, cap))
+    resultados["lgbm_estrutural"] = M.classificacao(y_te, p_estr, w_te, lim_por_modelo["lgbm_estrutural"])
     resultados["lgbm_estrutural"]["diff_auc_vs_completo"] = M.bootstrap_cluster(
         y_te, p_estr, w_te, g_te, cfg["bootstrap_reps"], seed, p_ref=preds["lgbm"])
 
@@ -201,8 +223,9 @@ def run(n_trials: int | None = None, skip_tuning: bool = False) -> dict:
     summary = {"run_id": run_id, "split": split_info, "capacidade_intervencao": cap,
                "limiares": lim_por_modelo, "ece_oof_bruto": ece_raw, "calibrado": calibrator is not None,
                "cv": {m: {f"{col}_{stat}": float(v) for (col, stat), v in linha.items()} for m, linha in
-                      cv_df.groupby("modelo")[["auc_treino", "auc_validacao"]].agg(["mean", "std"]).round(4)
-                      .iterrows()}, "teste": resultados, "temporal": temporal, "params_lgbm": best_params}
+                      cv_todos.groupby("modelo")[["auc_treino", "auc_validacao"]].agg(["mean", "std"]).round(4)
+                      .iterrows()}, "teste": resultados, "teto_oraculo_teste": teto, "temporal": temporal,
+               "params_lgbm": best_params}
     write_json(summary, rep_dir / "metricas_aluno.json")
     num, cat = c.features("completo")
     save_run("aluno", run_id, modelos["lgbm"], {

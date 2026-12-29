@@ -9,6 +9,12 @@ Cada bloco responde uma pergunta e termina numa decisão registrada em reports/e
   E6 correlações ................... redundância -> regularização / leitura cautelosa de importâncias
   E7 ausências ..................... imputação + indicadores de ausência
   E8 caderno de prova .............. checagem de sanidade (deve ser neutro)
+  E9 pobreza x UF .................. paradoxo de Simpson: a associação nacional some dentro da UF
+
+Só municípios de TREINO: a exploração orienta decisões de modelagem (features, transformações, imputação) e não
+pode olhar o teste final. O teste é o mesmo do treino (splits.recorte_aluno), e os municípios de teste saem
+dos dois anos. Única exceção: o histograma da proficiência (E1) é um agregado nacional (por ano e rede) e não tem
+município; ele descreve a régua do alvo, não as features.
 """
 
 from __future__ import annotations
@@ -21,13 +27,16 @@ import pandas as pd
 
 from src.config import settings
 from src.data.extract import load
+from src.evaluation.metrics import auc_oraculo, corr_ponderada
 from src.modeling.registry import write_json
+from src.modeling.splits import recorte_aluno
 from src.preprocessing.features import catalog, engineer
 from src.visualization import plots as P
 from src.visualization import theme as T
 
 log = logging.getLogger(__name__)
 FONTE = "Silver/Gold Fase 2 (INEP, Indicador Criança Alfabetizada), Censo Escolar, IBGE, PNUD."
+FONTE_TREINO = FONTE + " Só municípios de treino (o teste final fica de fora)."
 
 
 def _wmean(x, w):
@@ -42,6 +51,37 @@ def _taxa_por_decil(df: pd.DataFrame, col: str, y: str, w: str, q: int = 10) -> 
     return d.groupby("decil").apply(lambda g: pd.Series({
         "valor_mediano": g[col].median(), "taxa_nao_alfab": 100 * _wmean(g[y], g[w]), "peso": g[w].sum()}),
         include_groups=False).reset_index()
+
+
+def massa_na_janela(hist: pd.Series, lo: float, hi: float, largura: float = 10) -> float:
+    """Fração da massa de um histograma em [lo, hi). O índice é a borda INFERIOR de cada faixa de `largura`
+    pontos; dentro da faixa a densidade é tida como uniforme, porque as bordas da janela não caem nas bordas
+    das faixas (743 ± 30 corta as faixas 710 e 770 ao meio)."""
+    ini = hist.index.to_numpy(dtype=float)
+    fracao = (np.minimum(ini + largura, hi) - np.maximum(ini, lo)).clip(0, largura) / largura
+    return float((hist.to_numpy(dtype=float) * fracao).sum() / hist.sum())
+
+
+def correlacao_por_uf(x, y, w, uf) -> dict:
+    """Correlação ponderada entre x e o desfecho y no país, dentro da UF (as duas variáveis centradas na média
+    ponderada da própria UF) e entre as médias das UFs. Mostra o paradoxo de Simpson: uma associação nacional
+    pode vir só das diferenças entre UFs e sumir (ou inverter) dentro delas."""
+    d = pd.DataFrame({"x": np.asarray(x, dtype=float), "y": np.asarray(y, dtype=float),
+                      "w": np.asarray(w, dtype=float), "uf": np.asarray(uf).astype(str)}).dropna()
+    medias = d.groupby("uf").apply(lambda g: pd.Series({"x": np.average(g["x"], weights=g["w"]),
+                                                        "y": np.average(g["y"], weights=g["w"])}),
+                                   include_groups=False)
+    centrado = d[["x", "y"]].to_numpy() - medias.loc[d["uf"], ["x", "y"]].to_numpy()
+    return {"nacional": corr_ponderada(d["x"], d["y"], d["w"]),
+            "dentro_da_uf": corr_ponderada(centrado[:, 0], centrado[:, 1], d["w"]),
+            "entre_ufs": float(medias["x"].corr(medias["y"])),
+            "media_x": float(np.average(d["x"], weights=d["w"])), "medias_uf": medias}
+
+
+def municipios_de_teste(base: pd.DataFrame, cfg: dict, target: str, seed: int) -> set[str]:
+    """Municípios do teste final do modelo de aluno, pela mesma função que o treino usa."""
+    df, _, te = recorte_aluno(base, cfg, target, seed)
+    return set(df.iloc[te][cfg["group"]].astype(str))
 
 
 def icc_binario(df: pd.DataFrame, y: str, grupo: str, n: str = "n_alunos") -> dict:
@@ -70,7 +110,14 @@ def run() -> dict:
     res: dict = {}
 
     base = pd.read_parquet(s.path("processed") / "base_aluno.parquet")
-    log.info("EDA em %d alunos (%d linhas comprimidas)", base["n_alunos"].sum(), len(base))
+    teste = municipios_de_teste(base, s["aluno"], y, s.seed)
+    no_teste = base["id_municipio"].astype(str).isin(teste)
+    res["recorte"] = {"municipios_de_teste_excluidos": len(teste),
+                      "alunos_excluidos": int(base.loc[no_teste, "n_alunos"].sum()),
+                      "alunos_analisados": int(base.loc[~no_teste, "n_alunos"].sum())}
+    base = base[~no_teste].reset_index(drop=True)
+    log.info("EDA em %d alunos (%d linhas comprimidas) de municípios de treino; %d municípios de teste fora",
+             base["n_alunos"].sum(), len(base), len(teste))
 
     # E1 ------------------------------------------------------------------ alvo
     alvo = base.groupby(["ano", "rede_canonica"], observed=True).apply(
@@ -78,6 +125,7 @@ def run() -> dict:
         include_groups=False).round(2)
     alvo.to_csv(out_dir / "e1_alvo_ano_rede.csv")
     res["E1_prevalencia_geral_%"] = round(100 * _wmean(base[y], base[w]), 2)
+    # Exceção documentada: histograma nacional (agregado no BigQuery por ano e rede, sem município).
     prof = load("eda_proficiencia")
     prof["ano_rede"] = prof["ano"].astype(str) + " · " + prof["rede_canonica"].astype(str)
     cores = {"2023 · municipal": T.CATEGORICAL[0], "2024 · municipal": T.CATEGORICAL[1],
@@ -86,10 +134,9 @@ def run() -> dict:
                                     "Distribuição da proficiência e o corte de alfabetização",
                                     "proficiência Saeb (faixas de 10 pontos), ponderada pelo peso amostral",
                                     corte=743, xlabel="proficiência")
-    P.salvar(fig, fig_dir / "eda_proficiencia_corte.png", FONTE)
+    P.salvar(fig, fig_dir / "eda_proficiencia_corte.png", FONTE + " Agregado nacional.")
     total = prof.groupby("faixa_proficiencia")["peso"].sum()
-    perto = total[(total.index >= 713) & (total.index < 773)].sum() / total.sum()
-    res["E1_massa_a_30_pontos_do_corte_%"] = round(100 * float(perto), 1)
+    res["E1_massa_a_30_pontos_do_corte_%"] = round(100 * massa_na_janela(total, 743 - 30, 743 + 30), 1)
 
     # E2 ------------------------------------------------------------------ território
     d24 = base[base["ano"] == 2024]
@@ -99,23 +146,22 @@ def run() -> dict:
     fig, _ = P.barras_h(uf, "Não alfabetizados por UF (2024)", "% ponderado dos alunos avaliados; cor = região",
                         cores=[T.REGIAO.get(reg[u], T.NEUTRAL) for u in uf.sort_values().index], fmt="{:.0f}%",
                         ref=100 * _wmean(d24[y], d24[w]))
-    P.salvar(fig, fig_dir / "eda_uf.png", FONTE)
+    P.salvar(fig, fig_dir / "eda_uf.png", FONTE_TREINO)
     res["E2_amplitude_uf_pp"] = round(float(uf.max() - uf.min()), 1)
     res["E2_uf_extremos"] = {"maior": uf.idxmax(), "menor": uf.idxmin()}
 
     # E3 ------------------------------------------------------------------ ICC
     res["E3_icc_escola"] = icc_binario(d24, y, "id_escola")
     res["E3_icc_municipio"] = icc_binario(d24, y, "id_municipio")
-    # AUC-oráculo: escore = taxa REAL da própria escola no mesmo ano (vazamento proposital).
+    # AUC-oráculo: escore = taxa REAL da própria escola (ou município) no mesmo ano (vazamento proposital).
     # É o teto de qualquer modelo que só conhece o contexto da escola: alunos da mesma escola
-    # recebem o mesmo escore, então nada separa os alunos DENTRO da escola.
-    from sklearn.metrics import roc_auc_score
-    t = d24.assign(_yw=d24[y] * d24[w]).groupby("id_escola", observed=True)
-    taxa_escola = (t["_yw"].transform("sum") / t[w].transform("sum")).to_numpy()
-    res["E3_auc_oraculo_escola"] = round(float(roc_auc_score(d24[y], taxa_escola, sample_weight=d24[w])), 4)
-    tm = d24.assign(_yw=d24[y] * d24[w]).groupby("id_municipio", observed=True)
-    taxa_mun = (tm["_yw"].transform("sum") / tm[w].transform("sum")).to_numpy()
-    res["E3_auc_oraculo_municipio"] = round(float(roc_auc_score(d24[y], taxa_mun, sample_weight=d24[w])), 4)
+    # recebem o mesmo escore, então nada separa os alunos DENTRO da escola. Com o próprio aluno na taxa o teto
+    # é otimista; sem ele, conservador (metrics.auc_oraculo). O teto do modelo, no teste, está em metricas_aluno.
+    for nome, grupo in (("escola", "id_escola"), ("municipio", "id_municipio")):
+        chave = d24[grupo].astype(str)
+        res[f"E3_auc_oraculo_{nome}"] = round(auc_oraculo(d24[y], d24[w], chave), 4)
+        res[f"E3_auc_oraculo_{nome}_sem_o_proprio_aluno"] = round(
+            auc_oraculo(d24[y], d24[w], chave, n=d24["n_alunos"].to_numpy(), sem_o_proprio=True), 4)
 
     # E4 ------------------------------------------------------------------ bivariadas (amostra)
     amostra = d24  # grão comprimido: ~80 mil linhas, não precisa amostrar
@@ -139,7 +185,7 @@ def run() -> dict:
     fig.suptitle("Taxa de não alfabetização por decil de cada fator (2024)", x=0.01, ha="left",
                  fontsize=T.FONT_SIZE["title"], fontweight="semibold")
     fig.tight_layout()
-    P.salvar(fig, fig_dir / "eda_bivariadas.png", FONTE)
+    P.salvar(fig, fig_dir / "eda_bivariadas.png", FONTE_TREINO)
     pd.concat(biv.values()).to_csv(out_dir / "e4_taxa_por_decil.csv", index=False)
     res["E4_amplitude_decis_pp"] = {k: round(float(v["taxa_nao_alfab"].max() - v["taxa_nao_alfab"].min()), 1)
                                     for k, v in biv.items()}
@@ -154,7 +200,7 @@ def run() -> dict:
     res["E5_ids_escola_mesmo_municipio_%"] = round(float(100 * (ids[2023] == ids[2024]).mean()), 1)
     # (b) persistência no MUNICÍPIO (rede x município, resultado oficial da Gold)
     hm = pd.read_parquet(s.path("raw") / "historico_municipio.parquet")
-    hm = hm[hm["rede_canonica"].isin(["municipal", "estadual"])]
+    hm = hm[hm["rede_canonica"].isin(["municipal", "estadual"]) & ~hm["id_municipio"].astype(str).isin(teste)]
     pv = hm.pivot_table(index=["id_municipio", "rede_canonica"], columns="ano", values="taxa_alfabetizacao").dropna()
     nn = hm.pivot_table(index=["id_municipio", "rede_canonica"], columns="ano", values="alunos_avaliados")
     pv = pv.join(nn.add_prefix("n_"))
@@ -173,7 +219,7 @@ def run() -> dict:
     ax.legend(loc="lower right", markerscale=3)
     ax.set_title("A mesma rede municipal, um ano depois")
     ax.text(3, 93, f"r = {res['E5_corr_municipio_2023_2024_n>=100']:.2f} (≥100 avaliados)", fontsize=8.5)
-    P.salvar(fig, fig_dir / "eda_persistencia_municipio.png", FONTE)
+    P.salvar(fig, fig_dir / "eda_persistencia_municipio.png", FONTE_TREINO)
 
     # E6 ------------------------------------------------------------------ correlações (nível escola)
     num, _ = c.features("completo")
@@ -195,7 +241,7 @@ def run() -> dict:
     cb = fig.colorbar(im, ax=ax, shrink=0.7)
     cb.outline.set_visible(False)
     ax.set_title("Correlação de Spearman entre fatores (nível escola)")
-    P.salvar(fig, fig_dir / "eda_correlacoes.png", FONTE)
+    P.salvar(fig, fig_dir / "eda_correlacoes.png", FONTE_TREINO)
 
     # E7 ------------------------------------------------------------------ ausências
     aus = {}
@@ -218,9 +264,9 @@ def run() -> dict:
     import pyarrow.parquet as pq
     partes = []
     for batch in pq.ParquetFile(s.path("raw") / "alunos.parquet").iter_batches(
-            batch_size=500_000, columns=["ano", "caderno", "peso_aluno", "alfabetizado"]):
+            batch_size=500_000, columns=["ano", "id_municipio", "caderno", "peso_aluno", "alfabetizado"]):
         m = batch.to_pandas()
-        m = m[m["ano"] == 2024]
+        m = m[(m["ano"] == 2024) & ~m["id_municipio"].astype(str).isin(teste)]
         m = m.assign(n=1, wy=m["peso_aluno"] * (~m["alfabetizado"].astype(bool)).astype(int))
         partes.append(m.groupby("caderno", observed=True)[["n", "peso_aluno", "wy"]].sum())
     cad = pd.concat(partes).groupby(level=0).sum()
@@ -228,6 +274,17 @@ def run() -> dict:
     cad = cad[cad["n"] > 1000]
     res["E8_caderno_amplitude_pp"] = round(float(cad["taxa"].max() - cad["taxa"].min()), 2)
     cad.to_csv(out_dir / "e8_taxa_por_caderno.csv")
+
+    # E9 ------------------------------------------------------------------ pobreza x UF (paradoxo de Simpson)
+    simpson = correlacao_por_uf(feats["prop_pobreza_criancas"], feats[y], feats[w], amostra["sigla_uf"])
+    res["E9_pobreza_corr_nacional"] = round(simpson["nacional"], 3)
+    res["E9_pobreza_corr_dentro_da_uf"] = round(simpson["dentro_da_uf"], 3)
+    res["E9_pobreza_corr_entre_ufs"] = round(simpson["entre_ufs"], 3)
+    melhor = uf.idxmin()
+    res["E9_uf_com_menos_nao_alfabetizados"] = {
+        "uf": melhor, "nao_alfab_%": round(float(uf.min()), 1),
+        "pobreza_criancas_%": round(float(simpson["medias_uf"].loc[melhor, "x"]), 1),
+        "pobreza_criancas_brasil_%": round(simpson["media_x"], 1)}
 
     write_json(res, out_dir / "eda_resumo.json")
     log.info("EDA: %s", res)

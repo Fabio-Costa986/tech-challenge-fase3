@@ -69,3 +69,20 @@ def test_uf_sem_resultado_2025_nao_e_ajustada():
     oficial = oficial[~((oficial["sigla_uf"] == "BB") & (oficial["ano"] == 2025))]
     aj = R.ajustar_por_uf(radar, R.comparar_por_uf(radar, oficial), z, a, b)
     assert np.allclose(aj.loc[aj["sigla_uf"] == "BB", "ajuste_uf_pp"], 0.0)
+
+
+def test_resumo_traz_referencias_na_mesma_regua():
+    radar, oficial, *_ = _cenario()
+    # AA: 2024 pública 59 < meta 60 (a persistência prevê falha), 59 + Δ previsto 2 = 61 >= 60 (atinge): AA
+    # atingiu. BB: 60 < 62 e 60 + 1 < 62 (as duas preveem falha): BB não atingiu.
+    oficial.loc[(oficial["sigla_uf"] == "AA") & (oficial["rede_canonica"] == "publica")
+                & (oficial["ano"] == 2024), "taxa_alfabetizacao"] = 59.0
+    r = R.resumir(R.comparar_por_uf(radar, oficial))
+    ref = {k: tuple(v.values()) for k, v in r["metas_uf_2025"]["referencias"].items()}
+    # (acurácia, previstas abaixo da meta, previstas abaixo e que de fato não atingiram)
+    assert ref == {"maioria": (0.5, 0, 0), "persistencia_2024": (0.5, 2, 1), "radar_em_variacao": (1.0, 1, 1)}
+    o = r["ordenacao_nivel_uf"]
+    assert o["ufs"] == 2
+    # previsto: AA 57 < BB 61; observado 2025: AA 65 > BB 59; 2024: AA 59 < BB 60
+    assert np.isclose(o["spearman_radar_x_observado_2025"], -1.0)
+    assert np.isclose(o["spearman_persistencia_x_observado_2025"], -1.0)

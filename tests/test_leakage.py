@@ -9,7 +9,7 @@ import pytest
 
 from src.config import ROOT
 from src.data.contracts import ContractError, validate_base_aluno
-from src.modeling.splits import assert_disjuntos, cv_grupos, holdout_grupos
+from src.modeling.splits import assert_disjuntos, cv_grupos, holdout_grupos, recorte_aluno
 from src.preprocessing.features import FeatureEngineer, catalog
 
 DISPONIBILIDADES_PERMITIDAS = {"t-estrutural", "t-pre", "t-1"}
@@ -69,6 +69,29 @@ def test_holdout_nao_compartilha_municipios(base_aluno_sintetica):
     tr, te = holdout_grupos(df, "nao_alfabetizado", "id_municipio", 0.2, 42)
     assert set(df["id_municipio"].iloc[tr]).isdisjoint(df["id_municipio"].iloc[te])
     assert 0.1 < len(te) / len(df) < 0.3
+
+
+CFG_ALUNO = {"ano_modelagem": 2024, "group": "id_municipio", "test_size": 0.2}
+
+
+def test_recorte_aluno_e_deterministico_e_igual_ao_holdout(base_aluno_sintetica):
+    df = base_aluno_sintetica
+    d1, tr1, te1 = recorte_aluno(df, CFG_ALUNO, "nao_alfabetizado", 42)
+    d2, tr2, te2 = recorte_aluno(df.copy(), CFG_ALUNO, "nao_alfabetizado", 42)
+    assert np.array_equal(te1, te2) and np.array_equal(tr1, tr2)
+    tr, te = holdout_grupos(df, "nao_alfabetizado", "id_municipio", 0.2, 42)
+    assert np.array_equal(te1, te) and len(d1) == len(df)
+
+
+def test_eda_exclui_exatamente_os_municipios_de_teste(base_aluno_sintetica):
+    """A EDA olha só o treino: os municípios que ela exclui são os do teste final do modelo de aluno."""
+    from src.visualization.eda import municipios_de_teste
+
+    df = base_aluno_sintetica
+    d, _, te = recorte_aluno(df, CFG_ALUNO, "nao_alfabetizado", 42)
+    teste = municipios_de_teste(df, CFG_ALUNO, "nao_alfabetizado", 42)
+    assert teste == set(d.iloc[te]["id_municipio"].astype(str))
+    assert 0 < len(teste) < df["id_municipio"].nunique()
 
 
 def test_cv_agrupada_disjunta(base_aluno_sintetica):

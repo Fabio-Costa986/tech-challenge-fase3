@@ -8,7 +8,9 @@ feita por UF:
    municipal da UF em 2024? Se sim, a mesma agregação das previsões é uma previsão da UF em 2025.
 2. Variação: Δ previsto (2025 previsto − 2024 agregado) contra Δ observado (oficial pública 2025 − 2024).
    Comparar variações, e não níveis, neutraliza a pequena diferença entre rede pública e municipal.
-3. Metas das UFs: a UF prevista abaixo da própria meta de 2025 de fato não atingiu?
+3. Metas das UFs: a UF prevista abaixo da própria meta de 2025 de fato não atingiu? Ao lado, as referências
+   na mesma régua (classe majoritária, persistência do resultado de 2024 e o radar lido como variação sobre o
+   resultado oficial) e a ordenação dos níveis das UFs (Spearman) contra a da persistência.
 4. Sensibilidade (nowcasting): desloca a previsão de cada município pelo erro da sua UF e recalcula
    P(não atingir) com a MESMA regra do radar (resíduos OOF e sigma heterocedástico). Mostra quantos
    municípios mudariam de faixa. É uma atualização com informação de 2025, não uma métrica do modelo.
@@ -77,6 +79,16 @@ def resumir(uf: pd.DataFrame) -> dict:
     metas = uf[uf["status_oficial_2025"].isin(["ATINGIU", "NAO_ATINGIU"]) & uf["prevista_abaixo_da_meta"].notna()]
     prev_falha = metas["prevista_abaixo_da_meta"].astype(bool)
     real_falha = metas["status_oficial_2025"] == "NAO_ATINGIU"
+    # Referências nas mesmas UFs. Maioria: todas recebem a classe mais comum. Persistência: "não atinge" se o
+    # resultado oficial de 2024 (rede pública, a da meta) já estava abaixo da meta de 2025. Radar em variação: o
+    # mesmo resultado de 2024 somado ao Δ previsto pelo radar, o que põe previsão e meta na mesma rede.
+    # Acurácia sozinha engana numa triagem: "todas atingem" acerta muito e não encontra nenhuma UF em risco.
+    referencias = {
+        "maioria": pd.Series(bool(real_falha.mean() > 0.5), index=metas.index),
+        "persistencia_2024": metas["oficial_publica_2024"] < metas["meta_2025"],
+        "radar_em_variacao": (metas["oficial_publica_2024"] + metas["delta_previsto_pp"]) < metas["meta_2025"],
+    }
+    nivel = uf.dropna(subset=["taxa_2025_prevista", "oficial_publica_2024", "oficial_publica_2025"])
     return {
         "ufs_comparadas": len(ok),
         "agregacao_2024": {"erro_medio_pp": float(ok["erro_agregacao_2024_pp"].mean()),
@@ -94,6 +106,17 @@ def resumir(uf: pd.DataFrame) -> dict:
             "previstas_abaixo_mas_atingiram": int((prev_falha & ~real_falha).sum()),
             "previstas_acima_mas_nao_atingiram": int((~prev_falha & real_falha).sum()),
             "acuracia": float((prev_falha == real_falha).mean()),
+            "referencias": {nome: {"acuracia": float((prev == real_falha).mean()),
+                                   "previstas_abaixo_da_meta": int(prev.sum()),
+                                   "previstas_abaixo_e_nao_atingiram": int((prev & real_falha).sum())}
+                            for nome, prev in referencias.items()},
+        },
+        "ordenacao_nivel_uf": {
+            "ufs": len(nivel),
+            "spearman_radar_x_observado_2025": float(
+                nivel["taxa_2025_prevista"].corr(nivel["oficial_publica_2025"], method="spearman")),
+            "spearman_persistencia_x_observado_2025": float(
+                nivel["oficial_publica_2024"].corr(nivel["oficial_publica_2025"], method="spearman")),
         },
     }
 

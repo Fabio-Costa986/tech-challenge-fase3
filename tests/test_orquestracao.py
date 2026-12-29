@@ -203,6 +203,13 @@ def test_todas_as_etapas_do_projeto_rodam_isoladas_por_padrao():
     assert all(e.executar is FUNCOES[e.nome] for e in etapas_projeto(isolar=False))
 
 
+def test_eda_depende_da_definicao_do_teste():
+    """A EDA exclui os municípios de teste: mudar o split ou a semente precisa invalidar o cache dela."""
+    from src.pipeline import etapas_projeto
+    eda = {e.nome: e for e in etapas_projeto()}["eda"]
+    assert "src/modeling/splits.py" in eda.codigo and {"project", "aluno"} <= set(eda.config)
+
+
 def test_assinatura_ignora_fim_de_linha_do_codigo(raiz):
     """Checkout em Windows (CRLF) e Linux (LF) do mesmo código: mesma assinatura, cache preservado."""
     from src.pipeline import _Hashes, assinatura

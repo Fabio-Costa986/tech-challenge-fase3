@@ -2,9 +2,17 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from sklearn.metrics import roc_auc_score
 
 from src.evaluation import metrics as M
-from src.modeling.municipal import faixa_risco, p_abaixo, sigma_hetero
+from src.modeling.municipal import (
+    _sigma,
+    cobertura_validacao_cruzada,
+    faixa_risco,
+    p_abaixo,
+    p_meta_por_residuos,
+    sigma_hetero,
+)
 
 
 def test_limiar_capacidade_sinaliza_fracao_pedida():
@@ -91,3 +99,67 @@ def test_p_abaixo_monotona_na_meta():
 
 def test_faixa_risco():
     assert list(faixa_risco(np.array([0.1, 0.3, 0.6, 0.9]))) == ["baixo", "moderado", "alto", "critico"]
+
+
+def _alunos_e_grao_comprimido(seed: int = 3):
+    """Alunos individuais (peso igual dentro de cada escola x desfecho) e o mesmo dado no grão comprimido."""
+    rng = np.random.default_rng(seed)
+    n = 3000
+    escola = rng.integers(0, 120, n)
+    y = (rng.uniform(size=n) < 0.2 + 0.6 * (escola % 7) / 6).astype(int)
+    peso_celula = rng.uniform(0.5, 2.0, (120, 2))
+    alunos = pd.DataFrame({"escola": escola, "y": y, "w": peso_celula[escola, y]})
+    comp = alunos.groupby(["escola", "y"], as_index=False).agg(w=("w", "sum"), n=("w", "size"))
+    return alunos, comp
+
+
+def test_auc_oraculo_usa_a_taxa_ponderada_do_grupo():
+    alunos, _ = _alunos_e_grao_comprimido()
+    taxa = alunos.assign(yw=alunos["y"] * alunos["w"]).groupby("escola")[["yw", "w"]].transform("sum")
+    esperado = roc_auc_score(alunos["y"], taxa["yw"] / taxa["w"], sample_weight=alunos["w"])
+    assert np.isclose(M.auc_oraculo(alunos["y"], alunos["w"], alunos["escola"]), esperado)
+
+
+def test_auc_oraculo_no_grao_comprimido_equivale_ao_de_alunos():
+    alunos, comp = _alunos_e_grao_comprimido()
+    for sem in (False, True):
+        a = M.auc_oraculo(alunos["y"], alunos["w"], alunos["escola"], sem_o_proprio=sem)
+        b = M.auc_oraculo(comp["y"], comp["w"], comp["escola"], n=comp["n"], sem_o_proprio=sem)
+        assert np.isclose(a, b)
+
+
+def test_auc_oraculo_sem_o_proprio_aluno_e_mais_conservador():
+    alunos, _ = _alunos_e_grao_comprimido()
+    com = M.auc_oraculo(alunos["y"], alunos["w"], alunos["escola"])
+    sem = M.auc_oraculo(alunos["y"], alunos["w"], alunos["escola"], sem_o_proprio=True)
+    assert 0.5 < sem < com
+
+
+def test_auc_oraculo_grupo_de_um_aluno_recebe_a_taxa_geral():
+    # Sem o próprio aluno, o grupo "c" (um aluno só) não tem informação: recebe a taxa geral, 0,5.
+    y, w, g = np.array([1, 0, 1, 0, 1]), np.ones(5), np.array(["a", "a", "b", "b", "c"])
+    assert np.isclose(M.auc_oraculo(y, w, g, sem_o_proprio=True), roc_auc_score(y, [0, 1, 0, 1, 0.6]))
+
+
+def test_p_meta_por_residuos_e_a_regra_do_radar():
+    rng = np.random.default_rng(4)
+    n = rng.integers(10, 800, 3000).astype(float)
+    yhat = rng.uniform(30, 80, 3000)
+    y = yhat + rng.normal(0, np.sqrt(9 + 900 / n))
+    idx, meta = np.arange(0, 3000, 7), rng.uniform(30, 80, 429)
+    a, b = sigma_hetero(y - yhat, n)
+    sig = _sigma(a, b, n)
+    esperado = p_abaixo(meta, yhat[idx], sig[idx], (y - yhat) / sig)
+    assert np.allclose(p_meta_por_residuos(y, yhat, n, idx, meta), esperado)
+
+
+def test_cobertura_validacao_cruzada_fica_perto_do_nominal():
+    rng = np.random.default_rng(5)
+    m = 6000
+    n = rng.integers(10, 2000, m).astype(float)
+    n[rng.choice(m, 300, replace=False)] = np.nan  # avaliados ausentes: mediana, como no radar
+    resid = rng.standard_t(6, m) * np.sqrt(4 + 900 / np.where(np.isnan(n), np.nanmedian(n), n))
+    grupos = pd.Series(rng.integers(0, 150, m).astype(str))
+    cobre = cobertura_validacao_cruzada(resid, n, grupos, alpha=0.2, folds=5, seed=0)
+    assert not np.isnan(cobre).any() and set(np.unique(cobre)) <= {0.0, 1.0}
+    assert abs(cobre.mean() - 0.8) < 0.02
