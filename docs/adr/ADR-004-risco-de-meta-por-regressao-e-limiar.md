@@ -13,10 +13,16 @@ publicado. A Fase 2 retirou a meta de t+1 da base de ML por falta de data de pub
 2. **Incerteza heterocedástica:** municípios pequenos oscilam muito mais. Estimamos
    `σ²(n) = a + b/n` (mínimos quadrados não negativos) sobre os resíduos fora-da-dobra.
 3. **Distribuição preditiva conformal:** quantis empíricos dos resíduos normalizados OOF; sem supor
-   normalidade. Intervalo de 80% com cobertura verificada.
+   normalidade. Intervalo de 80%. Na mesma amostra que define os quantis, a cobertura é 80% por
+   construção e não prova nada; a cobertura que vale é conferida **fora** dela: para cada dobra espacial,
+   σ(n) e os quantis são ajustados nas outras dobras e o intervalo é conferido na dobra deixada de fora,
+   também por região (`cobertura_validacao_cruzada`).
 4. **Validação espacial:** dobras por região imediata do IBGE (vizinhos não vazam informação).
 5. **Backtest honesto:** com features de 2023, estimar P(não atingir meta 2024) e comparar com o
-   status real de 2024 (AUC, Brier, calibração), contra a regra ingênua "taxa atual < meta".
+   status real de 2024 (AUC, Brier, calibração). As referências ficam na **mesma amostra e na mesma régua**:
+   a classe majoritária (acurácia) e a taxa‑base (Brier), a regra ingênua "taxa atual < meta" e as demais
+   regressões (persistência, ridge) passadas pela mesma receita de incerteza do campeão
+   (`p_meta_por_residuos`). Comparar o campeão probabilístico com uma regra 0/1 no Brier exagera o ganho.
 6. **Baseline de persistência** (taxa_{t+1} = taxa_t) como referência obrigatória (skill score).
 
 ## Alternativas descartadas

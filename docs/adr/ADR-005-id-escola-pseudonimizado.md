@@ -28,7 +28,9 @@ ligaria escolas diferentes. A feature "taxa da escola em t-1" seria ruído com a
 - **O que fica da escola:** o porte (inscritos no ano t, contados no próprio microdado).
 
 ## Consequências
-- O modelo de aluno é um modelo de **risco contextual**. Teto de desempenho medido na EDA:
-  AUC-oráculo de 0,736 com a taxa real da escola e 0,675 com a do município.
+- O modelo de aluno é um modelo de **risco contextual**. Teto de desempenho medido no mesmo teste do modelo
+  (`metricas_aluno.json`, `teto_oraculo_teste`): AUC-oráculo de 0,711 a 0,738 com a taxa real da escola e de
+  0,674 a 0,682 com a do município (o menor valor tira o próprio aluno da taxa; o maior o mantém). O modelo,
+  com AUC 0,660, captura de 88% a 92% do ganho alcançável com informação municipal.
 - Evolução futura: com acesso ao microdado identificado (sala segura do INEP), o mesmo pipeline
   aceitaria features de escola sem mudanças de arquitetura.

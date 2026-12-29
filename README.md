@@ -6,15 +6,16 @@ podem não atingir a meta**.
 
 > **Resumo executivo**
 > - Prevemos a probabilidade de um aluno do 2º ano **não** estar alfabetizado com AUC de **0,66** em municípios
->   nunca vistos, perto do teto de **0,675** que qualquer modelo com informação só do município alcançaria.
->   As probabilidades são calibradas (erro médio de 1,6 p.p.).
-> - O que mais pesa: **desempenho passado do município (38%)**, **UF/região (23%)**, perfil da rede escolar
->   (17%) e fluxo escolar (abandono e distorção idade‑série, 14%). Renda e pobreza pesam só 8%: o Ceará, com
->   46% de crianças pobres, tem a melhor taxa do país. **Gestão pesa mais que renda.**
-> - Radar 2025: dos 5.448 municípios, **1.481 têm risco crítico** (≥ 75%) de não atingir a meta. O modelo
->   acertou 71% dos status de 2024 no backtest (regra ingênua: 49%). **Validado com o resultado oficial de 2025
->   por UF**, o radar acerta a direção, mas subestimou a melhora (+2 p.p. previstos contra +9 observados).
->   Atualizado com esse dado, a faixa crítica cai para cerca de 760 municípios (§7.2).
+>   nunca vistos. No mesmo teste, o teto de qualquer modelo com informação só do município fica entre **0,674 e
+>   0,682**: o modelo captura de 88% a 92% do ganho possível. As probabilidades são calibradas (erro médio de 1,4 p.p.).
+> - O que mais pesa: **desempenho passado do município (33%)**, **UF/região (22%)**, perfil da rede escolar
+>   (18,5%) e fluxo escolar (abandono e distorção idade‑série, 14%). Renda, pobreza e IDHM pesam só 9%: o Ceará,
+>   com 46% de crianças pobres (Brasil: 22%), tem a melhor taxa do país. **Gestão pesa mais que renda.**
+> - Radar 2025: dos 5.448 municípios, **1.481 têm risco crítico** (≥ 75%) de não atingir a meta. No backtest, o
+>   modelo acertou 71% dos status de 2024 (classe mais comum: 53%; regressão ridge: 70%). **Validado com o
+>   resultado oficial de 2025 por UF**: nenhuma UF que ele pôs acima da meta falhou, mas ele subestimou a melhora
+>   (+2 p.p. previstos contra +9 observados). Atualizado com esse dado, a faixa crítica cai para cerca de 760
+>   municípios (§7.2).
 > - 4 perfis territoriais e uma lista de **desvios positivos** (municípios que superam o próprio contexto em
 >   até 38 p.p.) para orientar a troca de boas práticas.
 
@@ -23,7 +24,7 @@ podem não atingir a meta**.
 | Painel | `make app` (Streamlit: visão geral, radar 2025, fatores, perfis, modelos) |
 | Notebooks | [notebooks/](notebooks/) 01 EDA → 05 perfis, executados e com saídas |
 | Arquitetura | [docs/arquitetura.md](docs/arquitetura.md) (C4 nos níveis 1 a 4) · [docs/design-system.md](docs/design-system.md) |
-| Decisões | [docs/adr/](docs/adr/) ADR‑001 a ADR‑011 |
+| Decisões | [docs/adr/](docs/adr/) ADR‑001 a ADR‑012 |
 | Operação | [docs/operacao.md](docs/operacao.md) (aviso de mudança na origem, atualização dos dados, credenciais) |
 | Modelo | [docs/model-card.md](docs/model-card.md) · dados: [docs/dados.md](docs/dados.md) |
 | Vídeo | roteiro em [docs/roteiro_video.md](docs/roteiro_video.md) |
@@ -69,17 +70,20 @@ Detalhes, filtros e qualidade em [docs/dados.md](docs/dados.md). A extração é
   plausível). Criamos um portão de plausibilidade que usa o último ano válido ≤ t‑1 (ADR‑008).
 
 ## 4. Análise exploratória
-[01_eda](notebooks/01_eda.ipynb) e [hipóteses](reports/eda/hipoteses.md). Cada achado vira uma decisão:
+[01_eda](notebooks/01_eda.ipynb) e [hipóteses](reports/eda/hipoteses.md). A exploração orienta decisões de
+modelagem, então olha **só os municípios de treino**: os 989 municípios do teste final (579 mil alunos, nos dois
+anos) ficam de fora, pelo mesmo sorteio do holdout. A única exceção é o histograma nacional da proficiência,
+um agregado sem município. Cada achado vira uma decisão:
 
 | Achado | Decisão |
 |---|---|
-| 50,5% dos alunos estão a ±30 pontos do corte | o alvo é ruidoso perto do corte; avaliamos probabilidades (log loss, Brier, ECE), não só acerto |
-| ICC escola 0,145, município 0,093; AUC‑oráculo escola 0,736, município 0,675 | **o teto de um modelo contextual é baixo**; comparamos o modelo com o oráculo, não com "AUC 0,9" |
-| Histórico municipal t‑1 separa 42 p.p. entre decis; correlação 2023→2024 de 0,77 | histórico municipal **t‑1** como feature, com teste de ablação |
-| Pobreza: +0,036 nacional, −0,002 dentro da UF (paradoxo de Simpson) | UF como feature; leitura de fatores por grupo |
-| 18 pares com \|ρ\| > 0,8 | regularização e importâncias por grupo |
+| ~47% dos alunos estão a ±30 pontos do corte (histograma nacional) | o alvo é ruidoso perto do corte; avaliamos probabilidades (log loss, Brier, ECE), não só acerto |
+| ICC escola 0,144, município 0,091; AUC‑oráculo escola 0,735, município 0,674 (0,708 e 0,666 sem o próprio aluno na taxa) | **o teto de um modelo contextual é baixo**; comparamos o modelo com o oráculo no mesmo teste (§7.1), não com "AUC 0,9" |
+| Histórico municipal t‑1 separa 41 p.p. entre decis; correlação 2023→2024 de 0,76 | histórico municipal **t‑1** como feature, com teste de ablação |
+| Pobreza: +0,03 no país, −0,001 dentro da UF e +0,33 entre as UFs (paradoxo de Simpson) | UF como feature; leitura de fatores por grupo |
+| 20 pares com \|ρ\| > 0,8 | regularização e importâncias por grupo |
 | Ausência informativa (1,9% sem histórico) | imputação com indicador, dentro do pipeline |
-| Caderno sem efeito (1,75 p.p.) | excluído, o que permite compressão sem perda: 3,35 milhões → 154 mil linhas (ADR‑006) |
+| Caderno sem efeito (1,86 p.p.) | excluído, o que permite compressão sem perda: 3,35 milhões → 154 mil linhas (ADR‑006) |
 
 ## 5. Arquitetura e engenharia
 ```
@@ -93,7 +97,7 @@ BigQuery (Fase 2 + Base dos Dados)
 - **Configuração** em YAML ([config/](config/)): semente, anos, capacidade de intervenção e **catálogo de
   features com disponibilidade temporal** (`t-estrutural`, `t-pre`, `t-1`) e lista de proibidas.
 - **Pipeline orquestrado** (`python -m src pipeline`) com ingestão incremental, contratos, cache e linhagem
-  (§5.1 a §5.3); **80 testes**, `ruff` e CI no GitHub Actions (§5.5).
+  (§5.1 a §5.3); **94 testes**, `ruff` e CI no GitHub Actions (§5.5).
 
 ```bash
 python -m venv .venv && .venv\Scripts\activate      # Linux/macOS: source .venv/bin/activate
@@ -126,7 +130,7 @@ flowchart LR
 | `ingestao` | lê gold, silver e fontes públicas do BigQuery para `data/raw`, gravando em lotes | uma tabela de origem mudou (metadados gratuitos) ou o SQL mudou; regravação da Fase 2 com a mesma linhagem é pulada |
 | `validar` | contratos da camada raw (esquema, chave, domínios, faixas, colunas proibidas) | um arquivo raw mudou de conteúdo |
 | `build` | bases analíticas com regras temporais (lê 8 tabelas raw, declaradas explicitamente) | uma dessas tabelas, o código ou a configuração mudaram |
-| `eda` | análise exploratória, hipóteses e figuras | base, código ou configuração mudaram |
+| `eda` | análise exploratória (só municípios de treino), hipóteses e figuras | base, código, configuração ou a definição do teste mudaram |
 | `treino_aluno` → `interpretabilidade` | tuning, CV agrupada, teste, ablação, equidade, matriz de confusão, registro; SHAP | base, features ou hiperparâmetros mudaram |
 | `treino_municipio`, `clusters` | modelo de metas com backtest e radar 2025; perfis territoriais | base, código ou configuração mudaram |
 | `validacao_radar` | radar 2025 contra o resultado oficial de 2025 por UF (ADR‑011) | radar ou resultado oficial mudaram |
@@ -213,7 +217,7 @@ pipeline antes do build.
 | `make test` · `make lint` · `make notebooks` · `make app` | testes, lint, notebooks, painel |
 
 ### 5.5 Qualidade e automação
-- **80 testes** ([tests/](tests/)): vazamento, contratos, pipeline sklearn, orquestração e cache, trava,
+- **94 testes** ([tests/](tests/)): vazamento, contratos, pipeline sklearn, orquestração e cache, trava,
   ingestão com um BigQuery falso (custo, linhagem, lotes, verificação), métricas, validação do radar e build.
 - **CI** ([ci.yml](.github/workflows/ci.yml)): todo PR para a `main` passa por lint (`ruff`), testes e smoke
   test do pipeline, sem credenciais GCP. O smoke test também reprova qualquer arquivo versionado que atribua o projeto GCP (`ALFAB_GCP_PROJECT=...`).
@@ -229,13 +233,14 @@ pipeline antes do build.
 | Informação do futuro | catálogo temporal; indicadores INEP/FUNDEB/PIB só de t‑1; histórico só t‑1 |
 | Contexto compartilhado treino/teste | **holdout e CV agrupados por município** (`StratifiedGroupKFold`), com checagem de disjunção |
 | Pré‑processamento vendo validação | imputação, escala e one‑hot **dentro do `Pipeline`**, reajustados a cada dobra |
-| Limiar e calibração otimistas | decididos só em predições **fora‑da‑dobra** do treino |
+| Limiar e calibração otimistas | decididos só em predições **fora‑da‑dobra** do treino, inclusive no modelo da ablação |
+| Exploração olhando o teste | a EDA usa só os municípios de treino; o teste vem da mesma função do treino (`splits.recorte_aluno`), com teste automático |
 
 ### 6.2 Modelo de aluno (requisito central)
 - **Universo e alvo:** alunos avaliados de 2024 nas redes municipal e estadual; `nao_alfabetizado = 1` se a
   proficiência < 743 (ADR‑001). Tudo ponderado pelo peso amostral do INEP.
 - **Separação:** 80% dos municípios para treino (1,55 milhão de alunos, 4.528 municípios) e 20% para teste
-  (302 mil alunos, 989 municípios, nunca vistos). Prevalência de 40,8% em ambos.
+  (302 mil alunos, 989 municípios, nunca vistos). Prevalência de 40,8% no treino e 40,7% no teste.
 - **Pipeline sklearn:** `FeatureEngineer` → `ColumnTransformer` (mediana + indicador de ausência; escala na
   logística; one‑hot com categorias raras agrupadas) → estimador → calibrador condicional.
 - **Candidatos:** baseline de prevalência, regressão logística (L2) e LightGBM.
@@ -255,9 +260,11 @@ do nº de avaliados (σ² = a + b/n) e quantis conformais. A meta **não é feat
 | Modelo | ROC‑AUC (IC 95%) | PR‑AUC | Log loss | Brier | ECE | Precisão / lift @30% |
 |---|---|---|---|---|---|---|
 | Baseline | 0,500 | 0,407 | 0,691 | 0,249 | – | – |
-| Logística | 0,661 (0,643–0,678) | 0,550 | 0,634 | 0,223 | 0,019 | 0,567 / 1,39 |
-| **LightGBM** | **0,661** (0,643–0,678) | 0,552 | 0,633 | 0,222 | **0,017** | **0,571 / 1,40** |
-| LightGBM sem histórico | 0,644 | 0,533 | 0,642 | 0,226 | 0,017 | 0,544 / 1,34 |
+| Logística | 0,661 (0,644–0,678) | 0,550 | 0,634 | 0,223 | 0,019 | 0,567 / 1,39 |
+| **LightGBM** | **0,660** (0,643–0,677) | 0,549 | 0,634 | 0,223 | **0,014** | **0,576 / 1,42** |
+| LightGBM sem histórico | 0,645 | 0,534 | 0,642 | 0,226 | 0,016 | 0,549 / 1,35 |
+
+Todos os limiares, inclusive o do modelo sem histórico, vêm das predições fora‑da‑dobra do treino.
 
 ![Comparação](images/aluno_comparacao_modelos.png)
 
@@ -268,7 +275,7 @@ aplicado uma única vez ao teste). Positivo = não alfabetizado; unidade = aluno
 | Modelo | VP | FP | FN | VN | Recall | Especificidade | Precisão | Acurácia | Acurácia balanceada |
 |---|---|---|---|---|---|---|---|---|---|
 | Logística | 54,8 mil | 41,9 mil | 85,0 mil | 161,7 mil | 0,39 | 0,79 | 0,57 | 0,631 | 0,593 |
-| **LightGBM** | 51,3 mil | 38,6 mil | 88,5 mil | 165,0 mil | 0,37 | **0,81** | **0,57** | 0,630 | 0,589 |
+| **LightGBM** | 50,5 mil | 37,1 mil | 89,2 mil | 166,4 mil | 0,36 | **0,82** | **0,58** | 0,632 | 0,590 |
 
 ![Matriz de confusão](images/aluno_matriz_confusao.png)
 
@@ -279,33 +286,37 @@ escolhido pela capacidade de atendimento. A tabela abaixo mostra esse compromiss
 
 | Capacidade (treino) | Sinalizados no teste | Precisão | Recall | Especificidade | F1 | Lift |
 |---|---|---|---|---|---|---|
-| 10% | 7,4% | 0,65 | 0,12 | 0,96 | 0,20 | 1,59 |
-| 20% | 18,0% | 0,60 | 0,26 | 0,88 | 0,37 | 1,47 |
-| **30%** | **26,2%** | **0,57** | **0,37** | **0,81** | **0,45** | **1,40** |
-| 40% | 36,7% | 0,55 | 0,49 | 0,72 | 0,52 | 1,34 |
-| 50% | 48,1% | 0,51 | 0,61 | 0,61 | 0,56 | 1,26 |
+| 10% | 8,3% | 0,65 | 0,13 | 0,95 | 0,22 | 1,59 |
+| 20% | 17,9% | 0,60 | 0,26 | 0,88 | 0,37 | 1,47 |
+| **30%** | **25,5%** | **0,58** | **0,36** | **0,82** | **0,44** | **1,42** |
+| 40% | 37,8% | 0,54 | 0,50 | 0,71 | 0,52 | 1,33 |
+| 50% | 48,5% | 0,52 | 0,62 | 0,60 | 0,56 | 1,27 |
 
 Mais capacidade compra recall ao custo de precisão. Repare que o limiar de "30%", calculado no treino,
-sinaliza 26% dos alunos no teste: os municípios do teste têm, em média, risco previsto um pouco menor.
+sinaliza 25,5% dos alunos no teste: os municípios do teste têm, em média, risco previsto um pouco menor.
 Na operação, o limiar deve ser recalculado sobre a população que será atendida (por exemplo, a rede do ano
 corrente), não reaproveitado do treino.
 
-**Por que LightGBM, se empatou?** A diferença pareada de AUC contra a logística é −0,0002 (IC 95% de −0,004 a
-+0,003), um empate. Publicamos o LightGBM por ter calibração e precisão no ponto de operação um pouco melhores,
-tratar ausências nativamente e dar SHAP exato. A logística fica registrada como modelo equivalente para
+**Por que LightGBM, se empatou?** A diferença pareada de AUC contra a logística é −0,0005 (IC 95% de −0,005 a
++0,003), um empate. Publicamos o LightGBM por ter calibração melhor (ECE 0,014 contra 0,019), tratar ausências
+nativamente e dar SHAP exato. No ponto de operação os dois se equivalem: o LightGBM sinaliza um pouco menos
+(25,5% contra 28,2% dos alunos), com precisão maior (0,58 contra 0,57) e recall menor (0,36 contra 0,39).
+A logística fica registrada como modelo equivalente para
 auditoria (ADR‑007). O empate também diz algo: com variáveis de nível municipal, o sinal é quase aditivo.
 
 **Por que AUC 0,66 é um bom resultado aqui:** a base não tem *nenhum* atributo do aluno (nem frequência, nem
-idade, nem notas anteriores). O máximo que um modelo pode fazer com informação do município é o AUC‑oráculo
-de **0,675**. Chegamos a 0,661, ou seja, **92% do ganho alcançável**. O ganho adicional exige dados de escola e de
-turma (§11).
+idade, nem notas anteriores). O máximo que um modelo pode fazer com informação do município é o AUC‑oráculo,
+que usa como escore a taxa **real** do município no **mesmo teste**. Ele fica entre **0,674** (taxa sem o próprio
+aluno, teto conservador) e **0,682** (com ele, teto otimista). Chegamos a 0,660, ou seja, **88% a 92% do ganho
+alcançável** sobre o acaso. Com a taxa real da escola o teto sobe para 0,711–0,738 (o modelo captura de 67% a
+76% desse ganho): ir além exige dados de escola e de turma (§12).
 
 | Validação | Resultado |
 |---|---|
-| Gap de overfitting (CV) | AUC 0,677 no treino contra 0,657 na validação; desvio-padrão de 0,013 entre dobras |
-| Calibração | pontos sobre a diagonal de 13% a 65% ![](images/aluno_calibracao.png) |
-| Tempo (treino 2023 → teste 2024) | AUC 0,628, ECE 0,012; **SP (ausente em 2023): AUC 0,55** |
-| Equidade | NE 0,72 · SE 0,64 · S 0,63 · CO 0,62 · N 0,57; capitais com risco subestimado em 6,5 p.p. |
+| Gap de overfitting (CV) | AUC 0,684 no treino contra 0,658 na validação; desvio-padrão de 0,013 entre dobras |
+| Calibração | pontos sobre a diagonal de 14% a 65%, desvio máximo de 3,8 p.p. ![](images/aluno_calibracao.png) |
+| Tempo (treino 2023 → teste 2024) | AUC 0,631, ECE 0,011; **SP (ausente em 2023): AUC 0,55** |
+| Equidade | NE 0,72 · SE 0,64 · S 0,63 · CO 0,61 · N 0,58; capitais com risco subestimado em 6,9 p.p. |
 
 ### 7.2 Modelo municipal
 | | MAE (p.p.) | Ganho vs. persistência |
@@ -314,9 +325,22 @@ turma (§11).
 | Ridge | 9,0 | 28% |
 | **LightGBM** | **8,8** | **29%** |
 
-**Backtest honesto** (dados de 2023 → status real da meta de 2024, 5.232 municípios): AUC 0,79; Brier 0,185
-contra 0,515 da regra ingênua ("não atinge se hoje está abaixo da meta"); acurácia 71% contra 49%; o
-intervalo de 80% cobriu 80,0% dos casos.
+**Backtest honesto** (dados de 2023 → status real da meta de 2024, 5.232 municípios), com as referências na
+mesma amostra e na mesma régua:
+
+| | ROC‑AUC | Brier | Acurácia |
+|---|---|---|---|
+| **LightGBM (campeão)** | **0,791** | **0,185** | **71%** |
+| Ridge, com a mesma receita de incerteza | 0,780 | 0,190 | 70% |
+| Persistência (taxa 2024 = 2023), mesma receita | 0,509 | 0,261 | 48% |
+| Classe mais comum (acurácia) e taxa‑base (Brier) | – | 0,249 | 53% |
+| Regra ingênua ("não atinge se hoje está abaixo da meta") | – | 0,515 | 49% |
+
+O ganho vem de prever a taxa de t+1: repetir a taxa de 2023 não separa quem atinge a meta (AUC 0,51). Contra a
+taxa‑base, o Brier cai 26%. O Brier alto da regra ingênua vem de ela responder só 0 ou 1. LightGBM e ridge
+praticamente empatam. O intervalo de 80%, conferido **fora** da amostra que o calibra (validação cruzada por
+região imediata), cobriu 79,8% dos municípios: 75% no Nordeste e 76% no Norte (estreito demais), 80% no
+Centro‑Oeste, 83% no Sudeste e 84% no Sul (largo demais).
 
 **Validação com o resultado oficial de 2025** (ADR‑011). O resultado de 2025 só existe por UF e para a rede
 pública. Agregamos as previsões municipais por UF, ponderadas pelos avaliados; a mesma agregação reproduz o
@@ -325,13 +349,17 @@ resultado municipal oficial de 2024 com erro médio de 0,3 p.p. Comparamos a var
 | 25 UFs | Resultado |
 |---|---|
 | Variação média prevista × observada | +2,2 p.p. × **+9,3 p.p.**; 21 UFs subestimadas, erro médio −7,1 p.p. (BA: −18,5) |
-| Metas das UFs | das 16 previstas abaixo da meta, 6 não atingiram e 10 atingiram; nenhuma prevista acima falhou |
+| Metas das UFs | das 16 previstas abaixo da meta, 6 não atingiram e 10 atingiram; nenhuma prevista acima falhou (acurácia 60%) |
+| Referências nas metas | "todas atingem": 76%, mas não aponta nenhuma UF em risco; repetir 2024: 36% (aponta 22, acerta 6); radar lido como variação sobre 2024: 56% |
+| Ordenação dos níveis das UFs (Spearman com 2025) | radar 0,85; repetir 2024, 0,86: no grão UF, o radar não ordena melhor que a persistência |
 | Radar ajustado pelo erro da UF (sensibilidade) | crítico 1.481 → 760; baixo 1.621 → 2.456; 2.719 municípios mudam de faixa |
 
 ![Validação 2025](images/radar_2025_validacao_uf.png)
 
 Com uma única transição anual para aprender, o modelo previu quase persistência, e 2025 trouxe a maior melhora
-da série (Brasil: 59,2% → 66,0%). O radar acerta **onde** está o risco, mas **superestima o quanto**. O
+da série (Brasil: 59,2% → 66,0%). A ordenação do risco por município é a que o backtest valida (AUC 0,79 contra
+0,51 da persistência). No grão UF, em 2025, o radar não deixou passar nenhuma UF que falhou, mas ordena as UFs
+tanto quanto repetir 2024 e **superestima o nível do risco**. O
 `risco_municipios_2025.csv` fica como foi previsto (é o que se valida); a versão ajustada está em
 `reports/radar_2025_ajustado_uf.csv` e usa informação de 2025.
 
@@ -349,18 +377,21 @@ variam pouco entre 4 e 7, então menos perfis tornam a política mais acionável
 (silhueta ≈ 0,25): os perfis são faixas de um contínuo, não grupos isolados.
 
 ## 8. Interpretação dos resultados
+SHAP no teste inteiro (13.968 linhas escola × desfecho, 302.601 alunos), com médias ponderadas pelo peso
+amostral: cada linha conta pelo número de alunos que representa.
+
 ![Grupos de fatores](images/shap_grupos.png)
 
-1. **Trajetória do município é destino, mas não sentença.** A média de português e a taxa de t‑1 são os dois
-   fatores mais fortes (o grupo histórico soma 38%): onde já se alfabetizava pouco, o risco segue alto. Mesmo assim, há
+1. **Trajetória do município é destino, mas não sentença.** A média de português e a taxa de t‑1 estão entre os três
+   fatores mais fortes (o grupo histórico soma 33%): onde já se alfabetizava pouco, o risco segue alto. Mesmo assim, há
    municípios que superam o próprio contexto em até 38 p.p.
-2. **UF importa além do contexto socioeconômico.** RS e BA elevam o risco; CE e MG reduzem, com o mesmo perfil
-   de renda. Isso é consistente com o regime de colaboração estado‑municípios (ex.: o PAIC no Ceará), uma hipótese que o modelo sugere mas não prova.
+2. **UF importa além do contexto socioeconômico.** RS e BA elevam o risco; MG, GO e CE o reduzem, mesmo com renda,
+   rede e histórico no modelo. Isso é consistente com o regime de colaboração estado‑municípios (ex.: o PAIC no Ceará), uma hipótese que o modelo sugere mas não prova.
 3. **Fluxo escolar é alavanca de gestão.** Abandono e distorção idade‑série nos anos iniciais aumentam o risco;
    aprovação no 1º ano, tempo integral e frequência na pré‑escola o reduzem.
 4. **Infraestrutura e ruralidade.** Escolas sem esgoto da rede pública e redes mais rurais e dispersas
    (mais escolas pequenas) aumentam o risco.
-5. **Renda explica pouco depois do território.** O grupo socioeconômico inteiro (pobreza, IDHM, Gini, PIB) soma 7% da explicação.
+5. **Renda explica pouco depois do território.** O grupo socioeconômico inteiro (pobreza, IDHM, Gini, PIB) soma 9% da explicação.
 
 ![Fatores](images/shap_top_fatores.png)
 
@@ -389,10 +420,12 @@ variam pouco entre 4 e 7, então menos perfis tornam a política mais acionável
 ## 10. Limitações
 - **Sem atributos individuais:** todos os alunos de uma escola recebem a mesma probabilidade. O modelo prioriza
   **territórios e escolas**, não decide sobre crianças.
-- **Teto baixo e ruído perto do corte:** 50% dos alunos estão a ±30 pontos de 743.
+- **Teto baixo e ruído perto do corte:** cerca de 47% dos alunos estão a ±30 pontos de 743.
 - **Uma única transição temporal** (2023→2024) para o modelo municipal. Choques como o do RS não são
   separáveis de tendência, e a melhora generalizada de 2025 não foi antecipada: o radar subestimou a variação
   em 7 p.p. por UF, em média (ADR‑011). Use o radar como ordenação de prioridade, não como contagem.
+- **Incerteza do radar desigual entre regiões:** o intervalo de 80% cobre 79,8% no país, mas só 75% a 76% no
+  Nordeste e no Norte (risco real mais incerto do que o intervalo mostra) e 83% a 84% no Sul e no Sudeste.
 - **Generalização para UFs ausentes no treino** (SP em 2023): AUC 0,55. Capitais com risco subestimado.
 - **Fontes externas com defasagem:** Atlas/PNUD de 2010, Censo de 2022, INEP com o desalinhamento tratado.
 - **Associação ≠ causalidade:** os SHAP orientam hipóteses de política, não estimam efeitos.
@@ -430,7 +463,7 @@ src/evaluation     métricas (matriz de confusão, ECE, bootstrap, limiares), in
 src/visualization  tema (design system), gráficos, EDA
 reports/ images/   métricas, tabelas e figuras geradas
 app/               painel Streamlit
-tests/             80 testes (vazamento, contratos, pipeline sklearn, orquestração, ingestão, métricas, radar, build)
+tests/             94 testes (vazamento, contratos, pipeline sklearn, orquestração, ingestão, métricas, radar, build)
 ```
 
 ## 14. Fluxo de Git
@@ -443,3 +476,4 @@ antes do merge. Commits no padrão *Conventional Commits*. Veja [CONTRIBUTING.md
 | #2 | Pipeline sem falta de memória (etapas isoladas, leitura em lotes), ingestão robusta, métricas de decisão (matriz de confusão, limiares, Davies‑Bouldin) |
 | #3 | Validação do radar 2025 com o resultado oficial por UF (ADR‑011) e trava de execução única |
 | #4 | Ingestão: aviso diário de mudança na origem, atalho por linhagem da Fase 2 e download em lotes |
+| #5 | Revisão da avaliação (ADR‑012): EDA sem o teste, teto no mesmo teste, limiares OOF, SHAP ponderado, cobertura fora da amostra e referências na mesma régua |
