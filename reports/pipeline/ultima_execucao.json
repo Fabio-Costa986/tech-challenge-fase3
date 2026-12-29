@@ -1,8 +1,8 @@
 {
-  "id": "20261221T120834Z",
-  "inicio": "2026-12-21T12:08:34+00:00",
-  "fim": "2026-12-21T12:09:14+00:00",
-  "git_sha": "1160d85",
+  "id": "20261229T231543Z",
+  "inicio": "2026-12-29T23:15:43+00:00",
+  "fim": "2026-12-29T23:16:15+00:00",
+  "git_sha": "09ca7b2",
   "plano": false,
   "opcoes": {
     "isolar": true,
@@ -26,66 +26,63 @@
       "etapa": "validar",
       "status": "cache",
       "segundos": 0.0,
-      "assinatura": "de29e4151bcf9cd4",
+      "assinatura": "f1ad4a3fe4260ac0",
       "detalhe": null
     },
     {
       "etapa": "build",
       "status": "cache",
       "segundos": 0.0,
-      "assinatura": "e1ab5d9d2a65d7ad",
+      "assinatura": "36d462e04f79eaaa",
       "detalhe": null
     },
     {
       "etapa": "eda",
       "status": "cache",
       "segundos": 0.0,
-      "assinatura": "1a383fa224610e11",
+      "assinatura": "12016f8529dccf28",
       "detalhe": null
     },
     {
       "etapa": "treino_aluno",
       "status": "cache",
       "segundos": 0.0,
-      "assinatura": "6e9d30a9f0268b5c",
+      "assinatura": "f170ffa525883d90",
       "detalhe": null
     },
     {
       "etapa": "treino_municipio",
       "status": "cache",
       "segundos": 0.0,
-      "assinatura": "c39f29ea7f8a4187",
+      "assinatura": "de9da176fc87d5c9",
       "detalhe": null
     },
     {
       "etapa": "clusters",
       "status": "cache",
       "segundos": 0.0,
-      "assinatura": "13659a14e5cadab9",
+      "assinatura": "ddcaa549b4f1711a",
       "detalhe": null
     },
     {
       "etapa": "interpretabilidade",
       "status": "cache",
       "segundos": 0.0,
-      "assinatura": "4f3bf4208a319264",
+      "assinatura": "c5749b2dac79ce05",
       "detalhe": null
     },
     {
       "etapa": "validacao_radar",
-      "status": "executada",
-      "segundos": 4.6,
-      "assinatura": "8d90ef55610caab3",
-      "detalhe": {
-        "erro_delta_medio_pp": -7.05,
-        "mudam_de_faixa": 2719
-      }
+      "status": "cache",
+      "segundos": 0.0,
+      "assinatura": "ca2894dae22727cc",
+      "detalhe": null
     },
     {
       "etapa": "notebooks",
       "status": "executada",
-      "segundos": 35.3,
-      "assinatura": "0a98ce955a459c3f",
+      "segundos": 32.4,
+      "assinatura": "cd4963363db09c4f",
       "detalhe": null
     }
   ],
@@ -93,7 +90,7 @@
     "alunos": {
       "linhas": 3354637,
       "content_sha256": "f6091966657e0a65",
-      "extraida_em": "2026-12-19T17:05:14+00:00",
+      "extraida_em": "2026-12-29T22:01:14+00:00",
       "fase2_run_id": {
         "{project}.silver.alunos": [
           {
@@ -106,7 +103,7 @@
     "historico_municipio": {
       "linhas": 23995,
       "content_sha256": "43371596a1f8d684",
-      "extraida_em": "2026-12-19T17:05:27+00:00",
+      "extraida_em": "2026-12-29T22:01:26+00:00",
       "fase2_run_id": {
         "{project}.gold.fct_alfabetizacao_municipio": [
           {
@@ -119,7 +116,7 @@
     "metas_municipio": {
       "linhas": 37560,
       "content_sha256": "a7fd33eb8dddaaa3",
-      "extraida_em": "2026-12-19T17:05:34+00:00",
+      "extraida_em": "2026-12-29T22:01:31+00:00",
       "fase2_run_id": {
         "{project}.gold.meta_vs_resultado": [
           {
@@ -132,31 +129,31 @@
     "censo_escola": {
       "linhas": 318062,
       "content_sha256": "638fa4a7ba9af937",
-      "extraida_em": "2026-12-19T17:05:47+00:00",
+      "extraida_em": "2026-12-29T22:01:46+00:00",
       "fase2_run_id": {}
     },
     "municipio_inep": {
       "linhas": 22280,
       "content_sha256": "ad1d690c53f39c6b",
-      "extraida_em": "2026-12-19T17:05:50+00:00",
+      "extraida_em": "2026-12-29T22:01:50+00:00",
       "fase2_run_id": {}
     },
     "municipio_socioeconomico": {
       "linhas": 5571,
       "content_sha256": "6286deebf962c826",
-      "extraida_em": "2026-12-19T17:05:55+00:00",
+      "extraida_em": "2026-12-29T22:01:55+00:00",
       "fase2_run_id": {}
     },
     "municipio_economia": {
       "linhas": 22280,
       "content_sha256": "ad981ef0428daa06",
-      "extraida_em": "2026-12-19T17:06:00+00:00",
+      "extraida_em": "2026-12-29T22:02:00+00:00",
       "fase2_run_id": {}
     },
     "eda_proficiencia": {
       "linhas": 129,
       "content_sha256": "93c33159a5dc6a7b",
-      "extraida_em": "2026-12-19T17:06:03+00:00",
+      "extraida_em": "2026-12-29T22:02:03+00:00",
       "fase2_run_id": {
         "{project}.silver.alunos": [
           {
@@ -169,7 +166,7 @@
     "porte_escola": {
       "linhas": 79273,
       "content_sha256": "d0544c75e2752162",
-      "extraida_em": "2026-12-19T17:05:21+00:00",
+      "extraida_em": "2026-12-29T22:01:20+00:00",
       "fase2_run_id": {
         "{project}.silver.alunos": [
           {
@@ -182,7 +179,7 @@
     "resultado_uf": {
       "linhas": 172,
       "content_sha256": "9e825c6768e541bb",
-      "extraida_em": "2026-12-21T12:04:53+00:00",
+      "extraida_em": "2026-12-29T22:02:09+00:00",
       "fase2_run_id": {
         "{project}.gold.meta_vs_resultado": [
           {
@@ -200,8 +197,8 @@
     }
   },
   "modelos": {
-    "aluno": "aluno-20261221T092725Z-30e3a0e",
-    "aluno_logreg": "aluno-20261221T092725Z-30e3a0e",
-    "municipio": "municipio-20261221T120803Z-1160d85"
+    "aluno": "aluno-20261229T225439Z-fb8b8ba",
+    "aluno_logreg": "aluno-20261229T225439Z-fb8b8ba",
+    "municipio": "municipio-20261229T231045Z-fb8b8ba"
   }
 }

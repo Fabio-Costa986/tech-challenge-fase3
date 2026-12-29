@@ -6,9 +6,11 @@ Desenho (ADR-004):
   * Incerteza heterocedástica: o resultado de um município com 30 alunos oscila muito mais do que o
     de uma capital. Modelamos sigma(x)^2 = a + b / n_avaliados a partir dos resíduos fora-da-dobra.
   * Distribuição preditiva conformal: quantis empíricos dos resíduos normalizados OOF (sem supor
-    normalidade). Intervalos de 80% com cobertura verificada no backtest.
+    normalidade). Intervalos de 80%; a cobertura é conferida fora da amostra que calibra o intervalo
+    (validação cruzada por região imediata) e por região.
   * Validação espacial: dobras por REGIÃO IMEDIATA (IBGE), para que vizinhos não vazem informação.
-  * Backtest honesto: features de 2023 -> P(não atingir meta 2024) comparada ao status REAL de 2024.
+  * Backtest honesto: features de 2023 -> P(não atingir meta 2024) comparada ao status REAL de 2024, ao lado
+    de referências na mesma régua (classe majoritária, taxa-base, persistência e o modelo não campeão).
   * Inferência: features de 2024 -> previsão 2025 (resultado ainda não publicado no grão municipal).
 """
 
@@ -121,6 +123,32 @@ def p_abaixo(meta, yhat, sig, z_oof):
     return np.searchsorted(zs, zc, side="left") / len(zs)
 
 
+def p_meta_por_residuos(y: np.ndarray, yhat: np.ndarray, n: np.ndarray, idx: np.ndarray, meta) -> np.ndarray:
+    """P(não atingir a meta) para os municípios `idx` com a receita do radar (sigma heterocedástico e quantis
+    empíricos de z) aplicada a uma previsão qualquer. Põe referências e campeão na MESMA régua."""
+    resid = y - yhat
+    a, b = sigma_hetero(resid, n)
+    sig = _sigma(a, b, n)
+    return p_abaixo(meta, yhat[idx], sig[idx], resid / sig)
+
+
+def cobertura_validacao_cruzada(resid: np.ndarray, n: np.ndarray, grupos: pd.Series, alpha: float, folds: int,
+                                seed: int) -> np.ndarray:
+    """Cobertura do intervalo conformal conferida fora da amostra que o calibra.
+
+    Com os mesmos resíduos que definem os quantis, a cobertura é 1 - alpha por construção. Aqui, para cada
+    dobra espacial, sigma (a, b) e os quantis de z são ajustados nas outras dobras, e o intervalo é conferido
+    na dobra deixada de fora. Devolve, por município, 1 se o intervalo cobriu, 0 se não, NaN se não avaliado."""
+    n = _n_valido(n)  # a mesma imputação de n em todas as dobras
+    cobre = np.full(len(resid), np.nan)
+    for tr, va in dobras_espaciais(grupos, folds, seed):
+        a, b = sigma_hetero(resid[tr], n[tr])
+        lo, hi = np.quantile(resid[tr] / _sigma(a, b, n[tr]), [alpha / 2, 1 - alpha / 2])
+        z_va = resid[va] / _sigma(a, b, n[va])
+        cobre[va] = (z_va >= lo) & (z_va <= hi)
+    return cobre
+
+
 def faixa_risco(p: np.ndarray) -> np.ndarray:
     out = np.empty(len(p), dtype=object)
     for i, v in enumerate(p):
@@ -161,7 +189,12 @@ def run() -> dict:
     pd.DataFrame({"id_municipio": treino["id_municipio"].astype(str), "z": z}).to_csv(
         rep / "municipio_residuos_oof.csv", index=False)
     q_lo, q_hi = np.quantile(z, [cfg["alpha_conformal"] / 2, 1 - cfg["alpha_conformal"] / 2])
+    # Na mesma amostra que define os quantis, a cobertura é 1 - alpha por construção: só confere a conta.
     cobertura = float(np.mean((y >= yhat + q_lo * sig) & (y <= yhat + q_hi * sig)))
+    cobre = cobertura_validacao_cruzada(resid, n, treino["regiao_imediata"], cfg["alpha_conformal"],
+                                        cfg["cv_folds"], seed)
+    cobertura_regiao = {str(k): float(v) for k, v in
+                        pd.Series(cobre).groupby(treino["regiao"].to_numpy()).mean().items()}
 
     bt = treino[treino["meta_t_mais_1"].notna() & treino["status_meta_t_mais_1"].isin(["ATINGIU", "NAO_ATINGIU"])]
     idx = bt.index.to_numpy()
@@ -175,10 +208,23 @@ def run() -> dict:
         "brier_regra_ingenua": brier_score_loss(y_miss, p_ingenuo),
         "acuracia_p50": float(np.mean((p_miss_bt >= 0.5) == y_miss)),
         "acuracia_regra_ingenua": float(np.mean(p_ingenuo == y_miss)),
-        "cobertura_intervalo_80": cobertura,
+        "cobertura_intervalo_80_mesma_amostra": cobertura,
+        "cobertura_intervalo_80_validacao_cruzada": float(np.nanmean(cobre)),
         "previsto_nao_atingir_medio": float(p_miss_bt.mean()),
     }
     log.info("backtest meta 2024: %s", {k: round(v, 3) for k, v in backtest.items()})
+
+    # Referências na mesma amostra e na mesma régua. "maioria": todos recebem a classe mais comum (acurácia) ou a
+    # taxa-base observada (Brier; levemente otimista, pois a taxa de 2024 não era conhecida em 2023). As demais
+    # regressões (persistência = taxa_t; o modelo não campeão) passam pela MESMA receita de incerteza do radar.
+    taxa_base = float(y_miss.mean())
+    referencias = {"maioria": {"acuracia": max(taxa_base, 1 - taxa_base),
+                               "brier_taxa_base": brier_score_loss(y_miss, np.full(len(y_miss), taxa_base))}}
+    for m in (m for m in oof if m != campeao):
+        p_ref = p_meta_por_residuos(y, oof[m], n, idx, bt["meta_t_mais_1"].to_numpy(dtype=float))
+        referencias[m] = {"roc_auc": roc_auc_score(y_miss, p_ref), "brier": brier_score_loss(y_miss, p_ref),
+                          "acuracia_p50": float(np.mean((p_ref >= 0.5) == y_miss))}
+    log.info("referências do backtest: %s", referencias)
 
     # ---- ajuste final e inferência 2025
     final = build_regression_pipeline(NUM, CAT, campeao, seed=seed).fit(treino[NUM + CAT], y)
@@ -212,6 +258,7 @@ def run() -> dict:
     run_id = new_run_id("municipio")
     summary = {"run_id": run_id, "n_treino": len(treino), "regressao_oof": reg, "campeao": campeao,
                "sigma": {"a": a, "b": b}, "quantis_z": [float(q_lo), float(q_hi)], "backtest_meta_2024": backtest,
+               "backtest_referencias": referencias, "cobertura_intervalo_80_por_regiao": cobertura_regiao,
                "inferencia_2025": {"n": len(out), "faixas": resumo_faixas,
                                    "p_medio_nao_atingir": float(out["p_nao_atingir_meta"].mean())}}
     write_json(summary, rep / "metricas_municipio.json")

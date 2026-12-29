@@ -1,5 +1,5 @@
 {
-  "run_id": "municipio-20261221T120803Z-1160d85",
+  "run_id": "municipio-20261229T231045Z-fb8b8ba",
   "n_treino": 5396,
   "regressao_oof": {
     "persistencia": {
@@ -37,8 +37,32 @@
     "brier_regra_ingenua": 0.514717125382263,
     "acuracia_p50": 0.7121559633027523,
     "acuracia_regra_ingenua": 0.485282874617737,
-    "cobertura_intervalo_80": 0.7998517420311342,
+    "cobertura_intervalo_80_mesma_amostra": 0.7998517420311342,
+    "cobertura_intervalo_80_validacao_cruzada": 0.7981838398813936,
     "previsto_nao_atingir_medio": 0.46107778471084027
+  },
+  "backtest_referencias": {
+    "maioria": {
+      "acuracia": 0.5328746177370031,
+      "brier_taxa_base": 0.2489192595086459
+    },
+    "persistencia": {
+      "roc_auc": 0.5089127004440354,
+      "brier": 0.2609090197589837,
+      "acuracia_p50": 0.47993119266055045
+    },
+    "ridge": {
+      "roc_auc": 0.7801076245635374,
+      "brier": 0.1904257995097607,
+      "acuracia_p50": 0.6993501529051988
+    }
+  },
+  "cobertura_intervalo_80_por_regiao": {
+    "Centro-Oeste": 0.7987012987012987,
+    "Nordeste": 0.7537942664418212,
+    "Norte": 0.7554479418886199,
+    "Sudeste": 0.825682382133995,
+    "Sul": 0.8442477876106195
   },
   "inferencia_2025": {
     "n": 5448,

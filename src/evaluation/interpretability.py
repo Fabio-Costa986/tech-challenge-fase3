@@ -7,6 +7,10 @@ Três lentes complementares (cada uma responde uma pergunta diferente):
 
 As explicações são ASSOCIAÇÕES aprendidas, não efeitos causais: uma escola sem biblioteca costuma
 estar num contexto mais pobre. A leitura causal exige desenho próprio (docs/model-card.md).
+
+Ponderação: no grão comprimido cada linha (escola x desfecho) representa um número diferente de alunos. A
+permutação usa a AUC ponderada pelo peso amostral; pelo mesmo motivo, as médias de |SHAP| e as correlações de
+direção também são ponderadas. A média simples contaria uma linha de 1 aluno como uma de 100.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ from sklearn.pipeline import Pipeline
 
 from src.config import settings
 from src.data.build import load_processed
+from src.evaluation.metrics import corr_ponderada
 from src.modeling.registry import load_latest, write_json
 from src.preprocessing.features import catalog
 from src.visualization import plots as P
@@ -76,6 +81,15 @@ def rotulo(f: str) -> str:
     return ROTULOS.get(f, f.replace("_", " "))
 
 
+def media_abs_ponderada(sv: pd.DataFrame, w: np.ndarray) -> pd.Series:
+    """|SHAP| médio por coluna, ponderado pelo peso amostral de cada linha."""
+    return pd.Series(np.average(sv.abs().to_numpy(), axis=0, weights=w), index=sv.columns)
+
+
+def _milhar(v: int) -> str:
+    return f"{v:,}".replace(",", ".")
+
+
 def _raiz(col: str, num: list[str], cat: list[str]) -> str:
     """Nome transformado (ex.: 'sigla_uf_BA', 'missingindicator_x') -> feature do catálogo."""
     if col.startswith("missingindicator_"):
@@ -119,39 +133,45 @@ def run(n_shap: int = 20_000, n_perm: int = 120_000) -> dict:
     gain = (gain / gain.sum()).sort_values(ascending=False).rename("ganho_relativo")
     gain.to_csv(rep / "importancia_ganho.csv")
 
-    # ---- SHAP
+    # ---- SHAP (médias ponderadas pelo peso amostral; ver docstring do módulo)
     sub = X_eng.sample(n=min(n_shap, len(X_eng)), random_state=seed)
+    w_sub = df.loc[sub.index, c.weight].to_numpy(dtype="float64")
     Xt = pipe.named_steps["preprocess"].transform(sub)
     explainer = shap.TreeExplainer(lgbm)
     sv = explainer.shap_values(Xt)
     sv = sv[1] if isinstance(sv, list) else sv
     sv_df = pd.DataFrame(sv, columns=Xt.columns)
     raiz = [_raiz(n, num, cat) for n in Xt.columns]
-    shap_feat = sv_df.abs().T.groupby(raiz).sum().T.mean().sort_values(ascending=False)
+    shap_feat = media_abs_ponderada(sv_df.abs().T.groupby(raiz).sum().T, w_sub).sort_values(ascending=False)
     shap_feat.rename("shap_medio_abs").to_csv(rep / "shap_por_feature.csv")
     grupos = pd.Series({f: c.grupo(f) for f in shap_feat.index})
     shap_grupo = shap_feat.groupby(grupos).sum().sort_values(ascending=False)
     (shap_grupo / shap_grupo.sum()).rename("participacao").to_csv(rep / "shap_por_grupo.csv")
 
-    # Direção do efeito: correlação entre valor da feature e SHAP (sinal) nas numéricas.
+    # Direção do efeito: correlação (ponderada) entre valor da feature e SHAP (sinal) nas numéricas.
     direcao = {}
     for f in [f for f in shap_feat.index[:25] if f in num]:
         x = sub[f].astype(float)
-        m = x.notna()
+        m = x.notna().to_numpy()
         if m.sum() > 100 and x[m].std() > 0:
-            direcao[f] = float(np.corrcoef(x[m], sv_df.loc[m.values, f])[0, 1])
+            direcao[f] = corr_ponderada(x[m], sv_df.loc[m, f], w_sub[m])
+    amostra = {"linhas_permutacao": len(df), "alunos_permutacao": int(df["n_alunos"].sum()),
+               "linhas_shap": len(sub), "alunos_shap": int(df.loc[sub.index, "n_alunos"].sum()),
+               "ponderacao": "peso amostral: AUC da permutação, médias de |SHAP| e correlações de direção"}
     write_json({"top_shap": shap_feat.head(20).round(5).to_dict(), "grupos": (shap_grupo / shap_grupo.sum())
                 .round(4).to_dict(), "direcao_corr_valor_shap": direcao,
-                "top_permutacao": perm_df.head(15).set_index("feature")["queda_auc"].round(5).to_dict()},
+                "top_permutacao": perm_df.head(15).set_index("feature")["queda_auc"].round(5).to_dict(),
+                "amostra": amostra},
                rep / "interpretabilidade.json")
 
-    _figuras(shap_feat, shap_grupo, perm_df, sv_df, Xt, raiz, direcao, fig_dir)
+    _figuras(shap_feat, shap_grupo, perm_df, sv_df, Xt, w_sub, amostra, fig_dir)
     return {"grupos": shap_grupo.to_dict()}
 
 
-def _figuras(shap_feat, shap_grupo, perm_df, sv_df, Xt, raiz, direcao, fig_dir):
+def _figuras(shap_feat, shap_grupo, perm_df, sv_df, Xt, w_sub, amostra, fig_dir):
     c = catalog()
-    fonte = "SHAP (TreeExplainer) em 20 mil alunos do teste, 2024."
+    fonte = (f"SHAP (TreeExplainer) no teste de 2024: {_milhar(amostra['linhas_shap'])} linhas (escola x desfecho), "
+             f"{_milhar(amostra['alunos_shap'])} alunos; médias ponderadas pelo peso amostral.")
     top = shap_feat.head(15)
     s = pd.Series(top.values, index=[rotulo(f) for f in top.index])
     cores = {rotulo(f): T.GRUPO_FEATURE.get(c.grupo(f), T.NEUTRAL) for f in top.index}
@@ -171,15 +191,18 @@ def _figuras(shap_feat, shap_grupo, perm_df, sv_df, Xt, raiz, direcao, fig_dir):
 
     # beeswarm nativo do SHAP, nas 15 colunas transformadas mais relevantes
     plt.figure()
-    cols = sv_df.abs().mean().sort_values(ascending=False).head(15).index
+    cols = media_abs_ponderada(sv_df, w_sub).sort_values(ascending=False).head(15).index
     shap.summary_plot(sv_df[cols].to_numpy(), Xt[cols], feature_names=[rotulo(x) for x in cols],
                       show=False, plot_size=(9, 6), cmap=T.CMAP_DIV)
-    plt.title("SHAP por aluno: valor alto da feature (vermelho) empurra para NÃO alfabetizado à direita",
+    plt.title("SHAP por linha: valor alto da feature (vermelho) empurra para NÃO alfabetizado à direita",
               fontsize=10, loc="left")
-    P.salvar(plt.gcf(), fig_dir / "shap_beeswarm.png", fonte)
+    P.salvar(plt.gcf(), fig_dir / "shap_beeswarm.png",
+             fonte.replace("médias ponderadas pelo peso amostral", "cada ponto é uma linha, sem ponderação"))
 
     p = perm_df.head(15).set_index("feature")["queda_auc"]
     p.index = [rotulo(x) for x in p.index]
     fig, _ = P.barras_h(p, "Importância por permutação (teste)", "queda média de ROC-AUC ao embaralhar o fator",
                         fmt="{:.4f}", largura="wide")
-    P.salvar(fig, fig_dir / "importancia_permutacao.png", "Permutação em 120 mil alunos do teste, 3 repetições.")
+    P.salvar(fig, fig_dir / "importancia_permutacao.png",
+             f"Permutação no teste de 2024: {_milhar(amostra['linhas_permutacao'])} linhas, "
+             f"{_milhar(amostra['alunos_permutacao'])} alunos, 3 repetições, AUC ponderada pelo peso amostral.")

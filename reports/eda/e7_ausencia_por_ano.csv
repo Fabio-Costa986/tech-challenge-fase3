@@ -14,7 +14,6 @@ rede_prop_transporte_publico,0.0,0.0
 rede_prop_pretos_pardos_indigenas,0.0,0.0
 rede_prop_cor_nao_declarada,0.0,0.0
 rede_prop_educacao_especial,0.0,0.0
-rede_computadores_por_aluno,0.0,0.0
 rede_indice_infraestrutura,0.0,0.0
 rede_prop_agua_potavel,0.0,0.0
 rede_prop_esgoto_rede_publica,0.0,0.0
@@ -32,10 +31,10 @@ inep_distorcao_idade_serie_t1,0.0,0.0
 inep_aprovacao_1_ano_t1,0.0,0.0
 inep_abandono_anos_iniciais_t1,0.0,0.0
 inep_docentes_superior_t1,0.0,0.0
-inep_adequacao_docente_g1_t1,0.02,0.01
+inep_adequacao_docente_g1_t1,0.02,0.02
 inep_regularidade_docente_baixa_t1,0.0,0.0
-fundeb_invest_por_aluno_t1,0.15,1.32
-fundeb_desp_professor_por_aluno_t1,0.15,1.32
+fundeb_invest_por_aluno_t1,0.19,1.57
+fundeb_desp_professor_por_aluno_t1,0.19,1.57
 idhm,0.04,0.03
 idhm_e,0.04,0.03
 idhm_r,0.04,0.03
@@ -48,5 +47,5 @@ censo22_log_densidade,0.0,0.0
 censo22_prop_indigena,0.0,0.0
 censo22_prop_quilombola,0.0,0.0
 log_pib_per_capita_t1,0.0,0.0
-hist_mun_taxa_t1,100.0,1.92
-hist_mun_media_portugues_t1,100.0,1.92
+hist_mun_taxa_t1,100.0,1.93
+hist_mun_media_portugues_t1,100.0,1.93

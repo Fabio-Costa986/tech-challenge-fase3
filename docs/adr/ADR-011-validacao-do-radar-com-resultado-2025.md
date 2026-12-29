@@ -21,20 +21,29 @@ para a rede **pública** (`resultado_oficial` e `meta_vs_resultado`). O resultad
 4. **Tabela própria e só para validação.** A extração `resultado_uf` passa pelos contratos da camada raw, mas
    não é lida pelo build: as entradas do build passam a ser listadas explicitamente, para que uma tabela de
    validação não invalide o cache de todos os modelos.
+5. **Referências na mesma régua.** A acurácia das metas das UFs só tem sentido ao lado de quem não usa o
+   modelo: a classe majoritária (todas atingem), a persistência (não atinge se o resultado oficial de 2024 já
+   estava abaixo da meta de 2025) e o radar lido como variação (resultado oficial de 2024 + Δ previsto), que
+   põe previsão e meta na mesma rede. A ordenação dos níveis (Spearman entre UFs) também é comparada com a da
+   persistência: "o radar ordena bem" só vale se ordena melhor que repetir 2024.
 
-## Resultado (execução de 2026-12-21)
+## Resultado (execução de 2026-12-21; referências e ordenação dos níveis na de 2026-12-29)
 | | Valor |
 |---|---|
 | UFs comparadas | 25 |
 | Δ médio previsto x observado | +2,2 p.p. x **+9,3 p.p.** |
 | Erro médio do Δ (MAE) | −7,1 p.p. (8,0); 21 de 25 UFs subestimadas; maior erro na BA (−18,5) |
 | Ordenação das UFs pelo Δ (Spearman) | 0,19 |
-| Metas das UFs | 16 UFs previstas abaixo da meta: 6 não atingiram e 10 atingiram. Nenhuma UF prevista acima ficou abaixo |
+| Metas das UFs | 16 UFs previstas abaixo da meta: 6 não atingiram e 10 atingiram. Nenhuma UF prevista acima ficou abaixo. Acurácia 0,60 |
+| Referências nas metas (acurácia; UFs apontadas / que de fato não atingiram) | todas atingem: 0,76 (0 / 0); persistência de 2024: 0,36 (22 / 6); radar lido como variação sobre 2024: 0,56 (17 / 6) |
+| Ordenação dos níveis das UFs (Spearman com 2025) | radar 0,85; persistência de 2024, 0,86 |
 | Sensibilidade | faixa crítica cai de 1.481 para 760 municípios; 2.719 mudam de faixa |
 
 **Leitura.** 2025 foi um ano de melhora generalizada e forte, que um modelo de uma transição não tinha como
-antecipar: ele aprendeu persistência com pequenos ajustes. O radar acerta a direção do risco (nenhuma UF que
-ele colocou acima da meta falhou), mas **superestima o risco em nível**. Exceções no outro sentido: SC, SP, MG e
+antecipar: ele aprendeu persistência com pequenos ajustes. Nenhuma UF que o radar colocou acima da meta falhou,
+mas ele **superestima o risco em nível**. As referências qualificam o resultado: "todas atingem" acerta mais (0,76)
+sem apontar nenhuma UF em risco, e o radar não ordena os níveis das UFs melhor que repetir 2024. A ordenação do
+risco por município é a que o backtest de 2024 valida (AUC 0,79 contra 0,51 da persistência, ADR‑004). Exceções no outro sentido: SC, SP, MG e
 CE melhoraram menos que o previsto. O RS recuperou 7 p.p. (o modelo previa estabilidade) e mesmo assim ficou
 17 p.p. abaixo da meta.
 

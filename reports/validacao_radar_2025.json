@@ -21,7 +21,29 @@
     "previstas_abaixo_e_nao_atingiram": 6,
     "previstas_abaixo_mas_atingiram": 10,
     "previstas_acima_mas_nao_atingiram": 0,
-    "acuracia": 0.6
+    "acuracia": 0.6,
+    "referencias": {
+      "maioria": {
+        "acuracia": 0.76,
+        "previstas_abaixo_da_meta": 0,
+        "previstas_abaixo_e_nao_atingiram": 0
+      },
+      "persistencia_2024": {
+        "acuracia": 0.36,
+        "previstas_abaixo_da_meta": 22,
+        "previstas_abaixo_e_nao_atingiram": 6
+      },
+      "radar_em_variacao": {
+        "acuracia": 0.56,
+        "previstas_abaixo_da_meta": 17,
+        "previstas_abaixo_e_nao_atingiram": 6
+      }
+    }
+  },
+  "ordenacao_nivel_uf": {
+    "ufs": 25,
+    "spearman_radar_x_observado_2025": 0.8509824699869762,
+    "spearman_persistencia_x_observado_2025": 0.8621492082809229
   },
   "sensibilidade_ajuste_uf": {
     "reproduz_radar_publicado": true,

@@ -460,8 +460,10 @@ def etapas_projeto(isolar: bool = True) -> list[Etapa]:
         Etapa("eda", _fn("eda"), depende=("build",),
               entradas=("data/processed/*.parquet", "data/raw/alunos.parquet", "data/raw/eda_proficiencia.parquet",
                         "data/raw/historico_municipio.parquet"),
-              codigo=("src/visualization/eda.py", *VIS, *PRE), config=("aluno",),
-              saidas=("reports/eda/eda_resumo.json",), descricao="análise exploratória"),
+              # splits.py e a semente (project) definem o teste que a EDA deixa de fora.
+              codigo=("src/visualization/eda.py", "src/modeling/splits.py", "src/evaluation/metrics.py", *VIS, *PRE),
+              config=("project", "aluno"),
+              saidas=("reports/eda/eda_resumo.json",), descricao="análise exploratória (municípios de treino)"),
         Etapa("treino_aluno", _fn("treino_aluno"), depende=("build",),
               entradas=("data/processed/base_aluno.parquet",),
               codigo=("src/modeling/train_aluno.py", "src/modeling/splits.py", "src/modeling/tuning.py",

@@ -50,7 +50,6 @@ numericas:
   rede_prop_pretos_pardos_indigenas: {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
   rede_prop_cor_nao_declarada:       {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
   rede_prop_educacao_especial:       {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
-  rede_computadores_por_aluno:       {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
   rede_indice_infraestrutura:        {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
   rede_prop_agua_potavel:            {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}
   rede_prop_esgoto_rede_publica:     {grupo: rede_local, fonte: censo_escolar, disponibilidade: t-pre}

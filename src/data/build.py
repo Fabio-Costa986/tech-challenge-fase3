@@ -89,7 +89,8 @@ def perfil_rede(c: pd.DataFrame) -> pd.DataFrame:
                 + c["quantidade_matricula_indigena"].fillna(0),
         "_cor_nd": c["quantidade_matricula_nao_declarada"],
         "_especial": c["quantidade_matricula_especial"],
-        "_computador": c["quantidade_computador_aluno"],
+        # quantidade_computador_aluno é extraída, mas fica fora: vem vazia na origem nos anos usados e a razão
+        # computadores/aluno saía 0 em todas as redes (ganho, SHAP e permutação nulos no modelo).
     }
     for k, v in soma.items():
         c[k] = v.fillna(0)
@@ -114,7 +115,6 @@ def perfil_rede(c: pd.DataFrame) -> pd.DataFrame:
         "rede_prop_pretos_pardos_indigenas": razao(g["_ppi"].sum(), seb),
         "rede_prop_cor_nao_declarada": razao(g["_cor_nd"].sum(), seb),
         "rede_prop_educacao_especial": razao(g["_especial"].sum(), seb),
-        "rede_computadores_por_aluno": razao(g["_computador"].sum(), seb, 0, 3),
         "rede_indice_infraestrutura": g["_w_indice_infraestrutura"].sum() / sw,
         **{f"rede_prop_{f}": g[f"_w_{f}"].sum() / sw for f in FLAGS_REDE},
     })
